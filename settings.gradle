@@ -1,0 +1,2 @@
+rootProject.name = "DentalStatsApp"
+include ':app'
