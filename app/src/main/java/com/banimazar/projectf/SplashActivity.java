@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import androidx.appcompat.app.AppCompatActivity;
@@ -15,29 +16,40 @@ public class SplashActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
 
+        View splashContainer = findViewById(R.id.splashCenterContainer);
         ImageView splashLogo = findViewById(R.id.splashLogo);
 
-        // 1. ضبط البداية: الشعار صغير وشفاف تماماً
+        // البداية: صغير وشفاف
         splashLogo.setScaleX(0.5f);
         splashLogo.setScaleY(0.5f);
         splashLogo.setAlpha(0f);
 
-        // 2. تشغيل حركة التكبير والظهور التدريجي بنعومة (1.1 ثانية)
+        // تكبير وظهور تدريجي لمدة 1.4 ثانية حتى يصل إلى 1.4 ضعف الحجم
         splashLogo.animate()
-                .scaleX(1.0f)
-                .scaleY(1.0f)
+                .scaleX(1.4f)
+                .scaleY(1.4f)
                 .alpha(1.0f)
-                .setDuration(1100)
+                .setDuration(1400)
                 .setInterpolator(new DecelerateInterpolator())
                 .start();
 
-        // 3. الانتقال إلى التطبيق الرئيسي بعد 1.6 ثانية مع تلاشي ناعم
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        Handler handler = new Handler(Looper.getMainLooper());
+
+        // تلاشي تدريجي واضح لمدة 400ms بعد انتهاء التكبير
+        handler.postDelayed(() -> {
+            splashContainer.animate()
+                    .alpha(0f)
+                    .setDuration(400)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .start();
+        }, 1420);
+
+        // الانتقال إلى MainActivity بعد اكتمال التلاشي
+        handler.postDelayed(() -> {
             Intent intent = new Intent(SplashActivity.this, MainActivity.class);
             startActivity(intent);
-            // تأثير التلاشي التدريجي بين الشاشتين
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+            overridePendingTransition(0, 0);
             finish();
-        }, 1600);
+        }, 1820);
     }
 }
