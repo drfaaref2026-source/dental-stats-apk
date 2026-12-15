@@ -1,19 +1,23 @@
 package com.banimazar.projectf;
 
-import android.app.DownloadManager;
-import android.content.Context;
-import android.net.Uri;
+import android.annotation.SuppressLint;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.webkit.DownloadListener;
-import android.webkit.URLUtil;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
@@ -22,70 +26,143 @@ public class MainActivity extends AppCompatActivity {
             "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
 
     private WebView webView;
+    private ProgressBar topProgressBar;
+    private ProgressBar centerLoader;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable hideLoaderRunnable = this::hideCenterLoaderSmoothly;
 
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        try {
-            setContentView(R.layout.activity_main);
-            webView = findViewById(R.id.webView);
+        FrameLayout rootLayout = new FrameLayout(this);
+        rootLayout.setBackgroundColor(Color.WHITE);
+        rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
-            if (webView == null) {
-                Toast.makeText(this, "عنصر WebView غير موجود في التخطيط", Toast.LENGTH_LONG).show();
-                return;
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.WHITE);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        int barHeightPx = (int) (5 * getResources().getDisplayMetrics().density);
+        topProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                barHeightPx,
+                Gravity.TOP
+        );
+        topProgressBar.setLayoutParams(barParams);
+        topProgressBar.setMax(100);
+        topProgressBar.setProgress(0);
+        topProgressBar.setVisibility(View.GONE);
+
+        centerLoader = new ProgressBar(this);
+        int loaderSizePx = (int) (48 * getResources().getDisplayMetrics().density);
+        FrameLayout.LayoutParams loaderParams = new FrameLayout.LayoutParams(
+                loaderSizePx,
+                loaderSizePx,
+                Gravity.CENTER
+        );
+        centerLoader.setLayoutParams(loaderParams);
+        centerLoader.setVisibility(View.VISIBLE);
+        centerLoader.setAlpha(1f);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            ColorStateList primaryTint = ColorStateList.valueOf(Color.parseColor("#0D47A1"));
+            topProgressBar.setProgressTintList(primaryTint);
+            topProgressBar.setProgressBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#D6EAF8")));
+            centerLoader.setIndeterminateTintList(primaryTint);
+        }
+
+        rootLayout.addView(webView);
+        rootLayout.addView(centerLoader);
+        rootLayout.addView(topProgressBar);
+        setContentView(rootLayout);
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                showTopProgress(15);
+                centerLoader.setVisibility(View.VISIBLE);
+                centerLoader.setAlpha(1f);
+                uiHandler.removeCallbacks(hideLoaderRunnable);
+                uiHandler.postDelayed(hideLoaderRunnable, 8000);
             }
 
-            WebSettings settings = webView.getSettings();
-            settings.setJavaScriptEnabled(true);
-            settings.setDomStorageEnabled(true);
-            settings.setAllowFileAccess(true);
-            settings.setLoadWithOverviewMode(true);
-            settings.setUseWideViewPort(true);
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                finishTopProgress();
+                hideCenterLoaderSmoothly();
+            }
 
-            webView.setWebViewClient(new WebViewClient() {
-                @Override
-                public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                    super.onReceivedError(view, request, error);
-                    if (request != null && request.isForMainFrame() && error != null) {
-                        Toast.makeText(
-                                MainActivity.this,
-                                "تعذر تحميل الصفحة: " + error.getDescription(),
-                                Toast.LENGTH_LONG
-                        ).show();
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false;
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                if (newProgress < 100) {
+                    showTopProgress(Math.max(newProgress, 15));
+                    if (newProgress >= 70) {
+                        hideCenterLoaderSmoothly();
                     }
+                } else {
+                    finishTopProgress();
+                    hideCenterLoaderSmoothly();
                 }
-            });
+            }
+        });
 
-            webView.setWebChromeClient(new WebChromeClient());
+        webView.loadUrl(APP_URL);
+    }
 
-            webView.setDownloadListener(new DownloadListener() {
-                @Override
-                public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
-                    try {
-                        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                        request.setMimeType(mimeType);
-                        String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
-                        request.addRequestHeader("User-Agent", userAgent);
-                        request.setTitle(fileName);
-                        request.allowScanningByMediaScanner();
-                        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+    private void showTopProgress(int value) {
+        if (topProgressBar.getVisibility() != View.VISIBLE) {
+            topProgressBar.setVisibility(View.VISIBLE);
+            topProgressBar.setAlpha(1f);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            topProgressBar.setProgress(value, true);
+        } else {
+            topProgressBar.setProgress(value);
+        }
+    }
 
-                        DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                        if (dm != null) {
-                            dm.enqueue(request);
-                            Toast.makeText(getApplicationContext(), "جاري التحميل: " + fileName, Toast.LENGTH_SHORT).show();
-                        }
-                    } catch (Exception e) {
-                        Toast.makeText(MainActivity.this, "تعذر بدء التحميل: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                }
-            });
+    private void finishTopProgress() {
+        topProgressBar.setProgress(100);
+        topProgressBar.animate()
+                .alpha(0f)
+                .setDuration(250)
+                .withEndAction(() -> {
+                    topProgressBar.setVisibility(View.GONE);
+                    topProgressBar.setProgress(0);
+                })
+                .start();
+    }
 
-            webView.loadUrl(APP_URL);
-        } catch (Exception e) {
-            Toast.makeText(this, "خطأ عند تشغيل التطبيق: " + e.getMessage(), Toast.LENGTH_LONG).show();
+    private void hideCenterLoaderSmoothly() {
+        uiHandler.removeCallbacks(hideLoaderRunnable);
+        if (centerLoader.getVisibility() == View.VISIBLE) {
+            centerLoader.animate()
+                    .alpha(0f)
+                    .setDuration(250)
+                    .withEndAction(() -> centerLoader.setVisibility(View.GONE))
+                    .start();
         }
     }
 
@@ -96,5 +173,11 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        uiHandler.removeCallbacks(hideLoaderRunnable);
+        super.onDestroy();
     }
 }
