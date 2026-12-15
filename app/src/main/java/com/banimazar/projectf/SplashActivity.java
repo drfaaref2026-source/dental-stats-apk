@@ -16,15 +16,13 @@ public class SplashActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
 
-        View splashContainer = findViewById(R.id.splashCenterContainer);
+        View splashRoot = findViewById(R.id.splashRoot);
         ImageView splashLogo = findViewById(R.id.splashLogo);
 
-        // البداية: صغير وشفاف
         splashLogo.setScaleX(0.5f);
         splashLogo.setScaleY(0.5f);
         splashLogo.setAlpha(0f);
 
-        // تكبير وظهور تدريجي لمدة 1.4 ثانية حتى يصل إلى 1.4 ضعف الحجم
         splashLogo.animate()
                 .scaleX(1.4f)
                 .scaleY(1.4f)
@@ -35,21 +33,18 @@ public class SplashActivity extends AppCompatActivity {
 
         Handler handler = new Handler(Looper.getMainLooper());
 
-        // تلاشي تدريجي واضح لمدة 400ms بعد انتهاء التكبير
         handler.postDelayed(() -> {
-            splashContainer.animate()
+            splashRoot.animate()
                     .alpha(0f)
-                    .setDuration(400)
+                    .setDuration(500)
                     .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(() -> {
+                        Intent intent = new Intent(SplashActivity.this, MainActivity.class);
+                        startActivity(intent);
+                        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                        finish();
+                    })
                     .start();
-        }, 1420);
-
-        // الانتقال إلى MainActivity بعد اكتمال التلاشي
-        handler.postDelayed(() -> {
-            Intent intent = new Intent(SplashActivity.this, MainActivity.class);
-            startActivity(intent);
-            overridePendingTransition(0, 0);
-            finish();
-        }, 1820);
+        }, 1450);
     }
 }
