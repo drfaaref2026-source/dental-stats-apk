@@ -1,4 +1,4 @@
-// اترك سطر package الخاص بمشروعك هنا كما هو في الأعلى
+package com.banimazar.projectf;
 
 import android.content.Intent;
 import android.os.Bundle;
