@@ -18,7 +18,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -51,6 +50,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        float density = getResources().getDisplayMetrics().density;
+
         FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.WHITE);
         rootLayout.setClipChildren(false);
@@ -78,34 +79,32 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
 
-        LinearLayout centerBox = new LinearLayout(this);
-        centerBox.setOrientation(LinearLayout.VERTICAL);
-        centerBox.setGravity(Gravity.CENTER);
-        centerBox.setClipChildren(false);
-        centerBox.setClipToPadding(false);
-        FrameLayout.LayoutParams centerParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+        // الشعار مثبت في منتصف الشاشة تماماً ولا يتأثر بأي عنصر آخر
+        ImageView logoView = new ImageView(this);
+        int logoSizePx = (int) (120 * density);
+        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
+                logoSizePx,
+                logoSizePx,
                 Gravity.CENTER
         );
-        centerBox.setLayoutParams(centerParams);
-
-        ImageView logoView = new ImageView(this);
-        int logoSizePx = (int) (120 * getResources().getDisplayMetrics().density);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSizePx, logoSizePx);
         logoView.setLayoutParams(logoParams);
         logoView.setImageResource(R.drawable.ic_dental_shield);
         logoView.setScaleX(1.5f);
         logoView.setScaleY(1.5f);
         logoView.setContentDescription("Logo");
 
-        int barWidthPx = (int) (220 * getResources().getDisplayMetrics().density);
-        int barHeightPx = (int) (6 * getResources().getDisplayMetrics().density);
-        int topMarginPx = (int) (54 * getResources().getDisplayMetrics().density);
+        // شريط التحميل أسفل الشعار بإزاحة ثابتة من المنتصف دون تحريك الشعار
+        int barWidthPx = (int) (220 * density);
+        int barHeightPx = (int) (6 * density);
+        int topOffsetFromCenterPx = (int) (132 * density);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(barWidthPx, barHeightPx);
-        barParams.topMargin = topMarginPx;
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
+                barWidthPx,
+                barHeightPx,
+                Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL
+        );
+        barParams.topMargin = topOffsetFromCenterPx;
         progressBar.setLayoutParams(barParams);
         progressBar.setMax(100);
         progressBar.setProgress(0);
@@ -118,9 +117,8 @@ public class MainActivity extends AppCompatActivity {
             progressBar.setProgressBackgroundTintList(trackTint);
         }
 
-        centerBox.addView(logoView);
-        centerBox.addView(progressBar);
-        splashOverlay.addView(centerBox);
+        splashOverlay.addView(logoView);
+        splashOverlay.addView(progressBar);
 
         rootLayout.addView(webView);
         rootLayout.addView(splashOverlay);
