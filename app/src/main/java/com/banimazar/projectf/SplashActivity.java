@@ -2,8 +2,6 @@ package com.banimazar.projectf;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import androidx.appcompat.app.AppCompatActivity;
@@ -22,8 +20,8 @@ public class SplashActivity extends AppCompatActivity {
         splashLogo.setAlpha(0f);
 
         splashLogo.animate()
-                .scaleX(1.6f)
-                .scaleY(1.6f)
+                .scaleX(1.5f)
+                .scaleY(1.5f)
                 .alpha(1.0f)
                 .setDuration(1400)
                 .setInterpolator(new DecelerateInterpolator())
