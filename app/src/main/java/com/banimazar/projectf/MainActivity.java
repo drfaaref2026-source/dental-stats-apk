@@ -17,6 +17,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -26,10 +28,13 @@ public class MainActivity extends AppCompatActivity {
             "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
 
     private WebView webView;
-    private ProgressBar topProgressBar;
-    private ProgressBar centerLoader;
+    private FrameLayout splashOverlay;
+    private ProgressBar overlayProgressBar;
+    private boolean isDismissingOverlay = false;
+    private boolean isPageReady = false;
+
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
-    private final Runnable hideLoaderRunnable = this::hideCenterLoaderSmoothly;
+    private final Runnable safetyTimeoutRunnable = this::dismissSplashOverlaySmoothly;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -50,39 +55,59 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        int barHeightPx = (int) (5 * getResources().getDisplayMetrics().density);
-        topProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
+        splashOverlay = new FrameLayout(this);
+        splashOverlay.setBackgroundColor(Color.WHITE);
+        splashOverlay.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                barHeightPx,
-                Gravity.TOP
-        );
-        topProgressBar.setLayoutParams(barParams);
-        topProgressBar.setMax(100);
-        topProgressBar.setProgress(0);
-        topProgressBar.setVisibility(View.GONE);
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        splashOverlay.setAlpha(1f);
+        splashOverlay.setVisibility(View.VISIBLE);
 
-        centerLoader = new ProgressBar(this);
-        int loaderSizePx = (int) (48 * getResources().getDisplayMetrics().density);
-        FrameLayout.LayoutParams loaderParams = new FrameLayout.LayoutParams(
-                loaderSizePx,
-                loaderSizePx,
+        LinearLayout centerBox = new LinearLayout(this);
+        centerBox.setOrientation(LinearLayout.VERTICAL);
+        centerBox.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams centerParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
         );
-        centerLoader.setLayoutParams(loaderParams);
-        centerLoader.setVisibility(View.VISIBLE);
-        centerLoader.setAlpha(1f);
+        centerBox.setLayoutParams(centerParams);
+
+        ImageView logoView = new ImageView(this);
+        int logoSizePx = (int) (140 * getResources().getDisplayMetrics().density);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSizePx, logoSizePx);
+        logoView.setLayoutParams(logoParams);
+        logoView.setImageResource(R.drawable.ic_dental_shield);
+        logoView.setScaleX(1.35f);
+        logoView.setScaleY(1.35f);
+        logoView.setContentDescription("Logo");
+
+        int barWidthPx = (int) (220 * getResources().getDisplayMetrics().density);
+        int barHeightPx = (int) (6 * getResources().getDisplayMetrics().density);
+        int topMarginPx = (int) (36 * getResources().getDisplayMetrics().density);
+
+        overlayProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(barWidthPx, barHeightPx);
+        barParams.topMargin = topMarginPx;
+        overlayProgressBar.setLayoutParams(barParams);
+        overlayProgressBar.setMax(100);
+        overlayProgressBar.setProgress(15);
+        overlayProgressBar.setVisibility(View.VISIBLE);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ColorStateList primaryTint = ColorStateList.valueOf(Color.parseColor("#0D47A1"));
-            topProgressBar.setProgressTintList(primaryTint);
-            topProgressBar.setProgressBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#D6EAF8")));
-            centerLoader.setIndeterminateTintList(primaryTint);
+            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#0D47A1"));
+            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#D6EAF8"));
+            overlayProgressBar.setProgressTintList(activeTint);
+            overlayProgressBar.setProgressBackgroundTintList(trackTint);
         }
 
+        centerBox.addView(logoView);
+        centerBox.addView(overlayProgressBar);
+        splashOverlay.addView(centerBox);
+
         rootLayout.addView(webView);
-        rootLayout.addView(centerLoader);
-        rootLayout.addView(topProgressBar);
+        rootLayout.addView(splashOverlay);
         setContentView(rootLayout);
 
         WebSettings settings = webView.getSettings();
@@ -94,17 +119,17 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                showTopProgress(15);
-                centerLoader.setVisibility(View.VISIBLE);
-                centerLoader.setAlpha(1f);
-                uiHandler.removeCallbacks(hideLoaderRunnable);
-                uiHandler.postDelayed(hideLoaderRunnable, 8000);
+                isPageReady = false;
+                updateOverlayProgress(18);
+                uiHandler.removeCallbacks(safetyTimeoutRunnable);
+                uiHandler.postDelayed(safetyTimeoutRunnable, 12000);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                finishTopProgress();
-                hideCenterLoaderSmoothly();
+                isPageReady = true;
+                updateOverlayProgress(100);
+                uiHandler.postDelayed(MainActivity.this::dismissSplashOverlaySmoothly, 250);
             }
 
             @Override
@@ -116,54 +141,45 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
-                if (newProgress < 100) {
-                    showTopProgress(Math.max(newProgress, 15));
-                    if (newProgress >= 70) {
-                        hideCenterLoaderSmoothly();
-                    }
-                } else {
-                    finishTopProgress();
-                    hideCenterLoaderSmoothly();
+                int target = Math.max(newProgress, 18);
+                updateOverlayProgress(target);
+                if (newProgress >= 100 && isPageReady) {
+                    dismissSplashOverlaySmoothly();
                 }
             }
         });
 
+        uiHandler.postDelayed(safetyTimeoutRunnable, 12000);
         webView.loadUrl(APP_URL);
     }
 
-    private void showTopProgress(int value) {
-        if (topProgressBar.getVisibility() != View.VISIBLE) {
-            topProgressBar.setVisibility(View.VISIBLE);
-            topProgressBar.setAlpha(1f);
+    private void updateOverlayProgress(int progressValue) {
+        if (overlayProgressBar == null || isDismissingOverlay) {
+            return;
         }
+        int clamped = Math.max(0, Math.min(100, progressValue));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            topProgressBar.setProgress(value, true);
+            overlayProgressBar.setProgress(clamped, true);
         } else {
-            topProgressBar.setProgress(value);
+            overlayProgressBar.setProgress(clamped);
         }
     }
 
-    private void finishTopProgress() {
-        topProgressBar.setProgress(100);
-        topProgressBar.animate()
+    private void dismissSplashOverlaySmoothly() {
+        uiHandler.removeCallbacks(safetyTimeoutRunnable);
+        if (splashOverlay == null || splashOverlay.getVisibility() != View.VISIBLE || isDismissingOverlay) {
+            return;
+        }
+        isDismissingOverlay = true;
+        updateOverlayProgress(100);
+
+        splashOverlay.animate()
                 .alpha(0f)
-                .setDuration(250)
+                .setDuration(550)
                 .withEndAction(() -> {
-                    topProgressBar.setVisibility(View.GONE);
-                    topProgressBar.setProgress(0);
+                    splashOverlay.setVisibility(View.GONE);
                 })
                 .start();
-    }
-
-    private void hideCenterLoaderSmoothly() {
-        uiHandler.removeCallbacks(hideLoaderRunnable);
-        if (centerLoader.getVisibility() == View.VISIBLE) {
-            centerLoader.animate()
-                    .alpha(0f)
-                    .setDuration(250)
-                    .withEndAction(() -> centerLoader.setVisibility(View.GONE))
-                    .start();
-        }
     }
 
     @Override
@@ -177,7 +193,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        uiHandler.removeCallbacks(hideLoaderRunnable);
+        uiHandler.removeCallbacks(safetyTimeoutRunnable);
         super.onDestroy();
     }
 }
