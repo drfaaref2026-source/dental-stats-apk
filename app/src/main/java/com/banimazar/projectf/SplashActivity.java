@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SplashActivity extends AppCompatActivity {
 
-    private PurplePulseDrawable purpleBackground;
+    private GreenGradientDrawable greenBackground;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -17,9 +17,9 @@ public class SplashActivity extends AppCompatActivity {
         setContentView(R.layout.activity_splash);
 
         View splashRoot = findViewById(R.id.splashRoot);
-        purpleBackground = new PurplePulseDrawable();
-        splashRoot.setBackground(purpleBackground);
-        purpleBackground.startPulse();
+        greenBackground = new GreenGradientDrawable();
+        splashRoot.setBackground(greenBackground);
+        greenBackground.startGlow();
 
         ImageView splashLogo = findViewById(R.id.splashLogo);
 
@@ -34,7 +34,7 @@ public class SplashActivity extends AppCompatActivity {
                 .setDuration(1400)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
-                    purpleBackground.stopPulse();
+                    greenBackground.stopGlow();
                     Intent intent = new Intent(SplashActivity.this, MainActivity.class);
                     startActivity(intent);
                     overridePendingTransition(0, 0);
@@ -45,8 +45,8 @@ public class SplashActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (purpleBackground != null) {
-            purpleBackground.stopPulse();
+        if (greenBackground != null) {
+            greenBackground.stopGlow();
         }
         super.onDestroy();
     }
