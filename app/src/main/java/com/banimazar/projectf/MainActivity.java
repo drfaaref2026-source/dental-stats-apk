@@ -28,7 +28,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout splashOverlay;
-    private PurpleShimmerDrawable overlayBackground;
+    private PurplePulseDrawable overlayBackground;
     private ProgressBar progressBar;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
@@ -70,9 +70,9 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         splashOverlay = new FrameLayout(this);
-        overlayBackground = new PurpleShimmerDrawable();
+        overlayBackground = new PurplePulseDrawable();
         splashOverlay.setBackground(overlayBackground);
-        overlayBackground.startEffects();
+        overlayBackground.startPulse();
         splashOverlay.setClipChildren(false);
         splashOverlay.setClipToPadding(false);
         splashOverlay.setLayoutParams(new FrameLayout.LayoutParams(
@@ -112,8 +112,8 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setAlpha(0f);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#FFFFFF"));
-            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#55FFFFFF"));
+            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#E53935"));
+            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#26E53935"));
             progressBar.setProgressTintList(activeTint);
             progressBar.setProgressBackgroundTintList(trackTint);
         }
@@ -196,9 +196,8 @@ public class MainActivity extends AppCompatActivity {
         isDismissing = true;
         setBarProgress(100);
 
-        // إيقاف البريق والتوهج فوراً عند بدء التلاشي التدريجي
         if (overlayBackground != null) {
-            overlayBackground.stopEffects();
+            overlayBackground.stopPulse();
         }
 
         splashOverlay.animate()
@@ -222,7 +221,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
         if (overlayBackground != null) {
-            overlayBackground.stopEffects();
+            overlayBackground.stopPulse();
         }
         super.onDestroy();
     }
