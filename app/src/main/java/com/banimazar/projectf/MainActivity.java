@@ -143,12 +143,13 @@ public class MainActivity extends AppCompatActivity {
         ));
         webHostContainer.addView(webView);
 
-        // شريط تغطية علوي فوق الـ WebView لاختبار موقعه وارتفاعه بدقة
+        // شريط تغطية علوي فوق الـ WebView يبتلع اللمسات ولا يمررها للرسالة أسفله
         int topMaskHeightPx = (int) (TOP_MASK_HEIGHT_DP * density);
         topMaskView = new View(this);
         topMaskView.setBackgroundColor(TOP_MASK_COLOR);
-        topMaskView.setClickable(false);
-        topMaskView.setFocusable(false);
+        topMaskView.setClickable(true);
+        topMaskView.setFocusable(true);
+        topMaskView.setOnTouchListener((v, event) -> true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             topMaskView.setElevation(8f * density);
         }
