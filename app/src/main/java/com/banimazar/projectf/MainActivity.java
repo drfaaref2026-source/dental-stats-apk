@@ -28,7 +28,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout splashOverlay;
-    private PurplePulseDrawable overlayBackground;
+    private GreenGradientDrawable overlayBackground;
     private ProgressBar progressBar;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
@@ -70,9 +70,9 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         splashOverlay = new FrameLayout(this);
-        overlayBackground = new PurplePulseDrawable();
+        overlayBackground = new GreenGradientDrawable();
         splashOverlay.setBackground(overlayBackground);
-        overlayBackground.startPulse();
+        overlayBackground.startGlow();
         splashOverlay.setClipChildren(false);
         splashOverlay.setClipToPadding(false);
         splashOverlay.setLayoutParams(new FrameLayout.LayoutParams(
@@ -112,8 +112,8 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setAlpha(0f);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#E53935"));
-            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#26E53935"));
+            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#1B5E20"));
+            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#2E1B5E20"));
             progressBar.setProgressTintList(activeTint);
             progressBar.setProgressBackgroundTintList(trackTint);
         }
@@ -197,7 +197,7 @@ public class MainActivity extends AppCompatActivity {
         setBarProgress(100);
 
         if (overlayBackground != null) {
-            overlayBackground.stopPulse();
+            overlayBackground.stopGlow();
         }
 
         splashOverlay.animate()
@@ -221,7 +221,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
         if (overlayBackground != null) {
-            overlayBackground.stopPulse();
+            overlayBackground.stopGlow();
         }
         super.onDestroy();
     }
