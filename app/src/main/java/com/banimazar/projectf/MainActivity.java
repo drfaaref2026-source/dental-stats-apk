@@ -28,6 +28,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout splashOverlay;
+    private WaveGradientDrawable overlayWave;
     private ProgressBar progressBar;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
@@ -69,7 +70,9 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         splashOverlay = new FrameLayout(this);
-        splashOverlay.setBackgroundColor(Color.WHITE);
+        overlayWave = new WaveGradientDrawable();
+        splashOverlay.setBackground(overlayWave);
+        overlayWave.startWave();
         splashOverlay.setClipChildren(false);
         splashOverlay.setClipToPadding(false);
         splashOverlay.setLayoutParams(new FrameLayout.LayoutParams(
@@ -79,7 +82,6 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
 
-        // الشعار مثبت في منتصف الشاشة تماماً ولا يتأثر بأي عنصر آخر
         ImageView logoView = new ImageView(this);
         int logoSizePx = (int) (120 * density);
         FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
@@ -93,7 +95,6 @@ public class MainActivity extends AppCompatActivity {
         logoView.setScaleY(1.5f);
         logoView.setContentDescription("Logo");
 
-        // شريط التحميل أسفل الشعار بإزاحة ثابتة من المنتصف دون تحريك الشعار
         int barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
         int topOffsetFromCenterPx = (int) (132 * density);
@@ -198,7 +199,12 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.animate()
                 .alpha(0f)
                 .setDuration(550)
-                .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
+                .withEndAction(() -> {
+                    if (overlayWave != null) {
+                        overlayWave.stopWave();
+                    }
+                    splashOverlay.setVisibility(View.GONE);
+                })
                 .start();
     }
 
@@ -215,6 +221,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
+        if (overlayWave != null) {
+            overlayWave.stopWave();
+        }
         super.onDestroy();
     }
 }
