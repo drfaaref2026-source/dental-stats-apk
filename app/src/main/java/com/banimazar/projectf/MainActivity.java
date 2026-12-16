@@ -42,7 +42,7 @@ public class MainActivity extends AppCompatActivity {
     private static final long MIN_SPLASH_DURATION_MS = 7000L;
     private static final long SAFETY_TIMEOUT_MS = 18000L;
 
-    // ارتفاع تقريبي لشريط إشعار Google Apps Script العلوي لإخفائه من المشهد
+    // ارتفاع إزاحة شريط Google Apps Script العلوي بالـ dp
     private static final float GAS_TOP_BANNER_OFFSET_DP = 46f;
 
     private static final float LOGO_BASE_SCALE = 1.5f;
@@ -155,7 +155,6 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
 
-        // طبقة ثابتة تماماً للخلفية والشعار في المنتصف دون أي تأثير من باقي العناصر
         FrameLayout staticHeroLayer = new FrameLayout(this);
         staticHeroLayer.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -189,7 +188,6 @@ public class MainActivity extends AppCompatActivity {
         staticHeroLayer.addView(bgImageView);
         staticHeroLayer.addView(logoView);
 
-        // شريط التحميل البنفسجي الغامق المخصص
         barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
 
@@ -213,7 +211,6 @@ public class MainActivity extends AppCompatActivity {
         barFillView.setBackground(fillBg);
         barContainer.addView(barFillView, new FrameLayout.LayoutParams(0, barHeightPx));
 
-        // تنبيه بإطار أحمر + مفتاح RECONNECT عند غياب الإنترنت أو فشل التحميل
         errorBanner = buildErrorBanner();
         FrameLayout.LayoutParams errorParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -259,7 +256,6 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
-        // منع رجوع التمرير فوق حد إخفاء شريط جوجل العلوي
         webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (scrollY < gasBannerScrollPx && isPageFinished && !hasLoadError) {
                 webView.scrollTo(scrollX, gasBannerScrollPx);
@@ -288,11 +284,11 @@ public class MainActivity extends AppCompatActivity {
                 isPageFinished = true;
                 hideErrorBanner();
 
-                // إزاحة الصفحة لتجاوز شريط Google Apps Script العلوي فور اكتمالها ثم إعادة التثبيت بعد رسم العناصر
                 scrollPastGasBanner();
                 uiHandler.removeCallbacks(hideGasBannerRunnable);
-                uiHandler.postDelayed(hideGasBannerRunnable, 400);
-                uiHandler.postDelayed(hideGasBannerRunnable, 1100);
+                uiHandler.postDelayed(hideGasBannerRunnable, 350);
+                uiHandler.postDelayed(hideGasBannerRunnable, 900);
+                uiHandler.postDelayed(hideGasBannerRunnable, 1800);
 
                 tryDismissIfReady();
             }
@@ -340,8 +336,26 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         webView.post(() -> {
-            if (webView != null && !hasLoadError) {
-                webView.scrollTo(0, gasBannerScrollPx);
+            if (webView == null || hasLoadError) {
+                return;
+            }
+            webView.scrollTo(0, gasBannerScrollPx);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                String js = "(function() {"
+                        + "var targetY = " + (int) GAS_TOP_BANNER_OFFSET_DP + ";"
+                        + "window.scrollTo(0, targetY);"
+                        + "if (document.documentElement) { document.documentElement.scrollTop = targetY; }"
+                        + "if (document.body) { document.body.scrollTop = targetY; }"
+                        + "var all = document.querySelectorAll('div, section, main');"
+                        + "for (var i = 0; i < all.length; i++) {"
+                        + "  var el = all[i];"
+                        + "  if (el.scrollHeight > el.clientHeight && el.clientHeight > 200) {"
+                        + "    el.scrollTop = targetY;"
+                        + "  }"
+                        + "}"
+                        + "})();";
+                webView.evaluateJavascript(js, null);
             }
         });
     }
