@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 public class SplashActivity extends AppCompatActivity {
 
-    private WaveGradientDrawable waveBackground;
+    private PurpleShimmerDrawable purpleBackground;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -17,9 +17,9 @@ public class SplashActivity extends AppCompatActivity {
         setContentView(R.layout.activity_splash);
 
         View splashRoot = findViewById(R.id.splashRoot);
-        waveBackground = new WaveGradientDrawable();
-        splashRoot.setBackground(waveBackground);
-        waveBackground.startWave();
+        purpleBackground = new PurpleShimmerDrawable();
+        splashRoot.setBackground(purpleBackground);
+        purpleBackground.startEffects();
 
         ImageView splashLogo = findViewById(R.id.splashLogo);
 
@@ -34,7 +34,7 @@ public class SplashActivity extends AppCompatActivity {
                 .setDuration(1400)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
-                    waveBackground.stopWave();
+                    purpleBackground.stopEffects();
                     Intent intent = new Intent(SplashActivity.this, MainActivity.class);
                     startActivity(intent);
                     overridePendingTransition(0, 0);
@@ -45,8 +45,8 @@ public class SplashActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (waveBackground != null) {
-            waveBackground.stopWave();
+        if (purpleBackground != null) {
+            purpleBackground.stopEffects();
         }
         super.onDestroy();
     }
