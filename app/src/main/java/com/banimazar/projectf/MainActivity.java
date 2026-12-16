@@ -39,9 +39,11 @@ public class MainActivity extends AppCompatActivity {
     private static final String APP_URL =
             "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
 
-    // تم إضافة 3 ثوانٍ إضافية لتصبح 7 ثوانٍ (4000ms + 3000ms)
     private static final long MIN_SPLASH_DURATION_MS = 7000L;
     private static final long SAFETY_TIMEOUT_MS = 18000L;
+
+    // ارتفاع تقريبي لشريط إشعار Google Apps Script العلوي لإخفائه من المشهد
+    private static final float GAS_TOP_BANNER_OFFSET_DP = 46f;
 
     private static final float LOGO_BASE_SCALE = 1.5f;
     private static final float LOGO_PULSE_MIN = 1.46f;
@@ -50,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
+    private FrameLayout webHostContainer;
     private WebView webView;
     private FrameLayout splashOverlay;
     private ImageView bgImageView;
@@ -65,6 +68,7 @@ public class MainActivity extends AppCompatActivity {
 
     private int currentProgress = 0;
     private int barWidthPx = 0;
+    private int gasBannerScrollPx = 0;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
     private boolean minDurationElapsed = false;
@@ -100,7 +104,9 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private final Runnable hideGasBannerRunnable = this::scrollPastGasBanner;
+
+    @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -111,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
         );
 
         density = getResources().getDisplayMetrics().density;
+        gasBannerScrollPx = (int) (GAS_TOP_BANNER_OFFSET_DP * density);
 
         FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.WHITE);
@@ -121,12 +128,22 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
+        webHostContainer = new FrameLayout(this);
+        webHostContainer.setBackgroundColor(Color.WHITE);
+        webHostContainer.setClipChildren(true);
+        webHostContainer.setClipToPadding(true);
+        webHostContainer.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.WHITE);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+        webHostContainer.addView(webView);
 
         splashOverlay = new FrameLayout(this);
         splashOverlay.setClipChildren(false);
@@ -172,7 +189,7 @@ public class MainActivity extends AppCompatActivity {
         staticHeroLayer.addView(bgImageView);
         staticHeroLayer.addView(logoView);
 
-        // شريط التحميل البنفسجي الغامق المخصص (بدون أي قفزة أو تغيير للمركز)
+        // شريط التحميل البنفسجي الغامق المخصص
         barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
 
@@ -213,11 +230,10 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.addView(barContainer);
         splashOverlay.addView(errorBanner);
 
-        rootLayout.addView(webView);
+        rootLayout.addView(webHostContainer);
         rootLayout.addView(splashOverlay);
         setContentView(rootLayout);
 
-        // ضبط الموضع الرأسي للشريط ورسالة الخطأ مرة واحدة بعد معرفة ارتفاع الشاشة الفعلي
         rootLayout.post(() -> {
             int parentH = rootLayout.getHeight();
             if (parentH <= 0) {
@@ -243,6 +259,13 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
+        // منع رجوع التمرير فوق حد إخفاء شريط جوجل العلوي
+        webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (scrollY < gasBannerScrollPx && isPageFinished && !hasLoadError) {
+                webView.scrollTo(scrollX, gasBannerScrollPx);
+            }
+        });
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
@@ -264,6 +287,13 @@ public class MainActivity extends AppCompatActivity {
                 }
                 isPageFinished = true;
                 hideErrorBanner();
+
+                // إزاحة الصفحة لتجاوز شريط Google Apps Script العلوي فور اكتمالها ثم إعادة التثبيت بعد رسم العناصر
+                scrollPastGasBanner();
+                uiHandler.removeCallbacks(hideGasBannerRunnable);
+                uiHandler.postDelayed(hideGasBannerRunnable, 400);
+                uiHandler.postDelayed(hideGasBannerRunnable, 1100);
+
                 tryDismissIfReady();
             }
 
@@ -305,6 +335,17 @@ public class MainActivity extends AppCompatActivity {
         startLoadingSession();
     }
 
+    private void scrollPastGasBanner() {
+        if (webView == null || hasLoadError) {
+            return;
+        }
+        webView.post(() -> {
+            if (webView != null && !hasLoadError) {
+                webView.scrollTo(0, gasBannerScrollPx);
+            }
+        });
+    }
+
     private void updateBarFillWidth(int progress) {
         if (barFillView == null || barWidthPx <= 0) {
             return;
@@ -328,6 +369,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
+        uiHandler.removeCallbacks(hideGasBannerRunnable);
         stopBarPaceAnimator();
         stopLogoPulse();
 
@@ -490,7 +532,6 @@ public class MainActivity extends AppCompatActivity {
         }
         currentProgress = 0;
         updateBarFillWidth(0);
-        // منع ظهور صفحة الخطأ البيضاء الافتراضية WEB PAGE NOT AVAILABLE
         if (view != null) {
             view.stopLoading();
             view.loadUrl("about:blank");
@@ -604,6 +645,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
+        uiHandler.removeCallbacks(hideGasBannerRunnable);
         stopBarPaceAnimator();
         stopLogoPulse();
         super.onDestroy();
