@@ -5,7 +5,6 @@ import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -32,7 +31,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -41,8 +39,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String APP_URL =
             "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
 
-    private static final long MIN_SPLASH_DURATION_MS = 4000L;
-    private static final long SAFETY_TIMEOUT_MS = 15000L;
+    // تم إضافة 3 ثوانٍ إضافية لتصبح 7 ثوانٍ (4000ms + 3000ms)
+    private static final long MIN_SPLASH_DURATION_MS = 7000L;
+    private static final long SAFETY_TIMEOUT_MS = 18000L;
 
     private static final float LOGO_BASE_SCALE = 1.5f;
     private static final float LOGO_PULSE_MIN = 1.46f;
@@ -53,8 +52,10 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout splashOverlay;
+    private ImageView bgImageView;
     private ImageView logoView;
-    private ProgressBar progressBar;
+    private FrameLayout barContainer;
+    private View barFillView;
     private LinearLayout errorBanner;
     private TextView errorMessageText;
     private Button reconnectButton;
@@ -62,6 +63,8 @@ public class MainActivity extends AppCompatActivity {
     private ValueAnimator barPaceAnimator;
     private ObjectAnimator logoPulseAnimator;
 
+    private int currentProgress = 0;
+    private int barWidthPx = 0;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
     private boolean minDurationElapsed = false;
@@ -102,6 +105,11 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        );
+
         density = getResources().getDisplayMetrics().density;
 
         FrameLayout rootLayout = new FrameLayout(this);
@@ -130,7 +138,7 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
 
-        // طبقة ثابتة تماماً للخلفية والشعار في المنتصف دون أي عنصر يغيّر موضعها
+        // طبقة ثابتة تماماً للخلفية والشعار في المنتصف دون أي تأثير من باقي العناصر
         FrameLayout staticHeroLayer = new FrameLayout(this);
         staticHeroLayer.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -139,7 +147,7 @@ public class MainActivity extends AppCompatActivity {
         staticHeroLayer.setClipChildren(false);
         staticHeroLayer.setClipToPadding(false);
 
-        ImageView bgImageView = new ImageView(this);
+        bgImageView = new ImageView(this);
         bgImageView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -148,8 +156,8 @@ public class MainActivity extends AppCompatActivity {
         bgImageView.setImageResource(R.drawable.splash_bg);
         bgImageView.setContentDescription("Splash Background");
 
-        logoView = new ImageView(this);
         int logoSizePx = (int) (120 * density);
+        logoView = new ImageView(this);
         FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
                 logoSizePx,
                 logoSizePx,
@@ -164,51 +172,70 @@ public class MainActivity extends AppCompatActivity {
         staticHeroLayer.addView(bgImageView);
         staticHeroLayer.addView(logoView);
 
-        // شريط التحميل البنفسجي الغامق أسفل الدائرة بأبعاد ثابتة دون أي قفزة عند الظهور
-        int barWidthPx = (int) (220 * density);
+        // شريط التحميل البنفسجي الغامق المخصص (بدون أي قفزة أو تغيير للمركز)
+        barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
-        int topOffsetFromCenterPx = (int) (132 * density);
 
-        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        barContainer = new FrameLayout(this);
         FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(
                 barWidthPx,
                 barHeightPx,
-                Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL
         );
-        barParams.topMargin = topOffsetFromCenterPx;
-        progressBar.setLayoutParams(barParams);
-        progressBar.setMinimumHeight(barHeightPx);
-        progressBar.setPadding(0, 0, 0, 0);
-        progressBar.setMax(100);
-        progressBar.setProgress(0);
-        progressBar.setAlpha(1f);
+        barContainer.setLayoutParams(barParams);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            progressBar.setProgressTintList(ColorStateList.valueOf(PURPLE_PRIMARY));
-            progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(PURPLE_TRACK));
-        }
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setColor(PURPLE_TRACK);
+        trackBg.setCornerRadius(barHeightPx / 2f);
+        barContainer.setBackground(trackBg);
+
+        barFillView = new View(this);
+        GradientDrawable fillBg = new GradientDrawable();
+        fillBg.setColor(PURPLE_PRIMARY);
+        fillBg.setCornerRadius(barHeightPx / 2f);
+        barFillView.setBackground(fillBg);
+        barContainer.addView(barFillView, new FrameLayout.LayoutParams(0, barHeightPx));
 
         // تنبيه بإطار أحمر + مفتاح RECONNECT عند غياب الإنترنت أو فشل التحميل
         errorBanner = buildErrorBanner();
         FrameLayout.LayoutParams errorParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL | Gravity.CENTER_VERTICAL
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL
         );
         int horizontalMarginPx = (int) (24 * density);
         errorParams.leftMargin = horizontalMarginPx;
         errorParams.rightMargin = horizontalMarginPx;
-        errorParams.topMargin = topOffsetFromCenterPx + (int) (20 * density);
         errorBanner.setLayoutParams(errorParams);
         errorBanner.setVisibility(View.GONE);
 
         splashOverlay.addView(staticHeroLayer);
-        splashOverlay.addView(progressBar);
+        splashOverlay.addView(barContainer);
         splashOverlay.addView(errorBanner);
 
         rootLayout.addView(webView);
         rootLayout.addView(splashOverlay);
         setContentView(rootLayout);
+
+        // ضبط الموضع الرأسي للشريط ورسالة الخطأ مرة واحدة بعد معرفة ارتفاع الشاشة الفعلي
+        rootLayout.post(() -> {
+            int parentH = rootLayout.getHeight();
+            if (parentH <= 0) {
+                return;
+            }
+            int barTopMargin = (int) ((parentH / 2f) + (132f * density));
+            FrameLayout.LayoutParams updatedBarParams =
+                    (FrameLayout.LayoutParams) barContainer.getLayoutParams();
+            updatedBarParams.topMargin = barTopMargin;
+            barContainer.setLayoutParams(updatedBarParams);
+
+            FrameLayout.LayoutParams updatedErrorParams =
+                    (FrameLayout.LayoutParams) errorBanner.getLayoutParams();
+            updatedErrorParams.topMargin = barTopMargin + barHeightPx + (int) (18f * density);
+            errorBanner.setLayoutParams(updatedErrorParams);
+
+            updateBarFillWidth(currentProgress);
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -225,7 +252,7 @@ public class MainActivity extends AppCompatActivity {
                 isPageFinished = false;
                 hasLoadError = false;
                 hideErrorBanner();
-                if (canStartBar && progressBar != null && progressBar.getProgress() < 15) {
+                if (canStartBar && currentProgress < 15) {
                     setBarProgress(15);
                 }
             }
@@ -266,11 +293,10 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
-                if (!canStartBar || hasLoadError || progressBar == null) {
+                if (!canStartBar || hasLoadError) {
                     return;
                 }
-                int current = progressBar.getProgress();
-                if (newProgress > current && newProgress < 90) {
+                if (newProgress > currentProgress && newProgress < 90) {
                     setBarProgress(newProgress);
                 }
             }
@@ -279,11 +305,25 @@ public class MainActivity extends AppCompatActivity {
         startLoadingSession();
     }
 
+    private void updateBarFillWidth(int progress) {
+        if (barFillView == null || barWidthPx <= 0) {
+            return;
+        }
+        int clamped = Math.max(0, Math.min(100, progress));
+        int targetW = (int) ((barWidthPx * clamped) / 100f);
+        ViewGroup.LayoutParams params = barFillView.getLayoutParams();
+        if (params != null && params.width != targetW) {
+            params.width = targetW;
+            barFillView.setLayoutParams(params);
+        }
+    }
+
     private void startLoadingSession() {
         isPageFinished = false;
         minDurationElapsed = false;
         hasLoadError = false;
         canStartBar = false;
+        currentProgress = 0;
 
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
@@ -293,18 +333,18 @@ public class MainActivity extends AppCompatActivity {
 
         if (!isNetworkAvailable()) {
             hasLoadError = true;
-            if (progressBar != null) {
-                progressBar.setAlpha(0f);
-                progressBar.setProgress(0);
+            if (barContainer != null) {
+                barContainer.setAlpha(0f);
             }
+            updateBarFillWidth(0);
             showNetworkErrorBanner("لا يوجد اتصال بالإنترنت حالياً. اضغط RECONNECT للمحاولة.");
             return;
         }
 
         hideErrorBanner();
-        if (progressBar != null) {
-            progressBar.setProgress(0);
-            progressBar.setAlpha(1f);
+        updateBarFillWidth(0);
+        if (barContainer != null) {
+            barContainer.setAlpha(1f);
         }
 
         startLogoPulse();
@@ -352,17 +392,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void startSmoothBarPace() {
         stopBarPaceAnimator();
-        if (progressBar == null || hasLoadError || isDismissing) {
+        if (barContainer == null || hasLoadError || isDismissing) {
             return;
         }
-        int startVal = Math.max(8, progressBar.getProgress());
+        int startVal = Math.max(8, currentProgress);
         barPaceAnimator = ValueAnimator.ofInt(startVal, 85);
         barPaceAnimator.setDuration(MIN_SPLASH_DURATION_MS - 150);
         barPaceAnimator.setInterpolator(new LinearInterpolator());
         barPaceAnimator.addUpdateListener(animator -> {
-            if (!hasLoadError && !isDismissing && progressBar != null) {
+            if (!hasLoadError && !isDismissing) {
                 int animatedVal = (int) animator.getAnimatedValue();
-                if (animatedVal >= progressBar.getProgress()) {
+                if (animatedVal >= currentProgress) {
                     setBarProgress(animatedVal);
                 }
             }
@@ -383,8 +423,8 @@ public class MainActivity extends AppCompatActivity {
         }
         if (isPageFinished && minDurationElapsed) {
             stopBarPaceAnimator();
-            if (progressBar != null) {
-                progressBar.setAlpha(1f);
+            if (barContainer != null) {
+                barContainer.setAlpha(1f);
             }
             setBarProgress(100);
             uiHandler.postDelayed(this::dismissOverlaySmoothly, 220);
@@ -445,10 +485,11 @@ public class MainActivity extends AppCompatActivity {
         isPageFinished = false;
         stopBarPaceAnimator();
         stopLogoPulse();
-        if (progressBar != null) {
-            progressBar.setAlpha(0f);
-            progressBar.setProgress(0);
+        if (barContainer != null) {
+            barContainer.setAlpha(0f);
         }
+        currentProgress = 0;
+        updateBarFillWidth(0);
         // منع ظهور صفحة الخطأ البيضاء الافتراضية WEB PAGE NOT AVAILABLE
         if (view != null) {
             view.stopLoading();
@@ -465,8 +506,8 @@ public class MainActivity extends AppCompatActivity {
             hasLoadError = true;
             stopBarPaceAnimator();
             stopLogoPulse();
-            if (progressBar != null) {
-                progressBar.setAlpha(0f);
+            if (barContainer != null) {
+                barContainer.setAlpha(0f);
             }
             showNetworkErrorBanner("ما زال الاتصال بالإنترنت غير متاح. حاول مرة أخرى.");
             return;
@@ -517,15 +558,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setBarProgress(int value) {
-        if (progressBar == null || isDismissing || hasLoadError) {
+        if (barFillView == null || isDismissing || hasLoadError) {
             return;
         }
         int clamped = Math.max(0, Math.min(100, value));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            progressBar.setProgress(clamped, true);
-        } else {
-            progressBar.setProgress(clamped);
-        }
+        currentProgress = clamped;
+        updateBarFillWidth(clamped);
     }
 
     private void dismissOverlaySmoothly() {
