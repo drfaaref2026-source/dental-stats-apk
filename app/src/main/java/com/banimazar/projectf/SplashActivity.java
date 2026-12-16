@@ -2,16 +2,24 @@ package com.banimazar.projectf;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageView;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class SplashActivity extends AppCompatActivity {
 
+    private WaveGradientDrawable waveBackground;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
+
+        View splashRoot = findViewById(R.id.splashRoot);
+        waveBackground = new WaveGradientDrawable();
+        splashRoot.setBackground(waveBackground);
+        waveBackground.startWave();
 
         ImageView splashLogo = findViewById(R.id.splashLogo);
 
@@ -26,11 +34,20 @@ public class SplashActivity extends AppCompatActivity {
                 .setDuration(1400)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
+                    waveBackground.stopWave();
                     Intent intent = new Intent(SplashActivity.this, MainActivity.class);
                     startActivity(intent);
                     overridePendingTransition(0, 0);
                     finish();
                 })
                 .start();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (waveBackground != null) {
+            waveBackground.stopWave();
+        }
+        super.onDestroy();
     }
 }
