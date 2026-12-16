@@ -42,9 +42,6 @@ public class MainActivity extends AppCompatActivity {
     private static final long MIN_SPLASH_DURATION_MS = 7000L;
     private static final long SAFETY_TIMEOUT_MS = 18000L;
 
-    // ارتفاع إزاحة شريط Google Apps Script العلوي بالـ dp
-    private static final float GAS_TOP_BANNER_OFFSET_DP = 46f;
-
     private static final float LOGO_BASE_SCALE = 1.5f;
     private static final float LOGO_PULSE_MIN = 1.46f;
     private static final float LOGO_PULSE_MAX = 1.54f;
@@ -52,9 +49,9 @@ public class MainActivity extends AppCompatActivity {
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
-    // إعدادات شريط التغطية العلوي لإخفاء رسالة Google Apps Script
-    private static final float TOP_MASK_HEIGHT_DP = 44f;
-    private static final int TOP_MASK_COLOR = Color.parseColor("#F4F6F9");
+    // ارتفاع تجربة شريط التغطية العلوي بالـ dp (سنضبطه بدقة بعد رؤية النتيجة)
+    private static final float TOP_MASK_HEIGHT_DP = 90f;
+    private static final int TOP_MASK_COLOR = Color.parseColor("#4A148C");
 
     private FrameLayout webHostContainer;
     private WebView webView;
@@ -73,7 +70,6 @@ public class MainActivity extends AppCompatActivity {
 
     private int currentProgress = 0;
     private int barWidthPx = 0;
-    private int gasBannerScrollPx = 0;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
     private boolean minDurationElapsed = false;
@@ -109,8 +105,6 @@ public class MainActivity extends AppCompatActivity {
         }
     };
 
-    private final Runnable hideGasBannerRunnable = this::scrollPastGasBanner;
-
     @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,7 +116,6 @@ public class MainActivity extends AppCompatActivity {
         );
 
         density = getResources().getDisplayMetrics().density;
-        gasBannerScrollPx = (int) (GAS_TOP_BANNER_OFFSET_DP * density);
 
         FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.WHITE);
@@ -150,12 +143,15 @@ public class MainActivity extends AppCompatActivity {
         ));
         webHostContainer.addView(webView);
 
-        // إضافة شريط التغطية العلوي لتغطية رسالة Google Apps Script
+        // شريط تغطية علوي فوق الـ WebView لاختبار موقعه وارتفاعه بدقة
         int topMaskHeightPx = (int) (TOP_MASK_HEIGHT_DP * density);
         topMaskView = new View(this);
         topMaskView.setBackgroundColor(TOP_MASK_COLOR);
         topMaskView.setClickable(false);
         topMaskView.setFocusable(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            topMaskView.setElevation(8f * density);
+        }
         webHostContainer.addView(topMaskView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 topMaskHeightPx,
@@ -171,6 +167,9 @@ public class MainActivity extends AppCompatActivity {
         ));
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            splashOverlay.setElevation(16f * density);
+        }
 
         FrameLayout staticHeroLayer = new FrameLayout(this);
         staticHeroLayer.setLayoutParams(new FrameLayout.LayoutParams(
@@ -273,12 +272,6 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
-        webView.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-            if (scrollY < gasBannerScrollPx && isPageFinished && !hasLoadError) {
-                webView.scrollTo(scrollX, gasBannerScrollPx);
-            }
-        });
-
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
@@ -300,13 +293,6 @@ public class MainActivity extends AppCompatActivity {
                 }
                 isPageFinished = true;
                 hideErrorBanner();
-
-                scrollPastGasBanner();
-                uiHandler.removeCallbacks(hideGasBannerRunnable);
-                uiHandler.postDelayed(hideGasBannerRunnable, 350);
-                uiHandler.postDelayed(hideGasBannerRunnable, 900);
-                uiHandler.postDelayed(hideGasBannerRunnable, 1800);
-
                 tryDismissIfReady();
             }
 
@@ -348,35 +334,6 @@ public class MainActivity extends AppCompatActivity {
         startLoadingSession();
     }
 
-    private void scrollPastGasBanner() {
-        if (webView == null || hasLoadError) {
-            return;
-        }
-        webView.post(() -> {
-            if (webView == null || hasLoadError) {
-                return;
-            }
-            webView.scrollTo(0, gasBannerScrollPx);
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                String js = "(function() {"
-                        + "var targetY = " + (int) GAS_TOP_BANNER_OFFSET_DP + ";"
-                        + "window.scrollTo(0, targetY);"
-                        + "if (document.documentElement) { document.documentElement.scrollTop = targetY; }"
-                        + "if (document.body) { document.body.scrollTop = targetY; }"
-                        + "var all = document.querySelectorAll('div, section, main');"
-                        + "for (var i = 0; i < all.length; i++) {"
-                        + "  var el = all[i];"
-                        + "  if (el.scrollHeight > el.clientHeight && el.clientHeight > 200) {"
-                        + "    el.scrollTop = targetY;"
-                        + "  }"
-                        + "}"
-                        + "})();";
-                webView.evaluateJavascript(js, null);
-            }
-        });
-    }
-
     private void updateBarFillWidth(int progress) {
         if (barFillView == null || barWidthPx <= 0) {
             return;
@@ -400,7 +357,6 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
-        uiHandler.removeCallbacks(hideGasBannerRunnable);
         stopBarPaceAnimator();
         stopLogoPulse();
 
@@ -676,7 +632,6 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
-        uiHandler.removeCallbacks(hideGasBannerRunnable);
         stopBarPaceAnimator();
         stopLogoPulse();
         super.onDestroy();
