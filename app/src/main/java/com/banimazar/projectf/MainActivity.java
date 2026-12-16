@@ -52,8 +52,13 @@ public class MainActivity extends AppCompatActivity {
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
+    // إعدادات شريط التغطية العلوي لإخفاء رسالة Google Apps Script
+    private static final float TOP_MASK_HEIGHT_DP = 44f;
+    private static final int TOP_MASK_COLOR = Color.parseColor("#F4F6F9");
+
     private FrameLayout webHostContainer;
     private WebView webView;
+    private View topMaskView;
     private FrameLayout splashOverlay;
     private ImageView bgImageView;
     private ImageView logoView;
@@ -144,6 +149,18 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
         webHostContainer.addView(webView);
+
+        // إضافة شريط التغطية العلوي لتغطية رسالة Google Apps Script
+        int topMaskHeightPx = (int) (TOP_MASK_HEIGHT_DP * density);
+        topMaskView = new View(this);
+        topMaskView.setBackgroundColor(TOP_MASK_COLOR);
+        topMaskView.setClickable(false);
+        topMaskView.setFocusable(false);
+        webHostContainer.addView(topMaskView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                topMaskHeightPx,
+                Gravity.TOP
+        ));
 
         splashOverlay = new FrameLayout(this);
         splashOverlay.setClipChildren(false);
