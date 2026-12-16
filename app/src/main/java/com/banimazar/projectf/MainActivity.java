@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         splashOverlay = new FrameLayout(this);
-        overlayBackground = new GreenGradientDrawable();
+        overlayBackground = new GreenGradientDrawable(density);
         splashOverlay.setBackground(overlayBackground);
         overlayBackground.startGlow();
         splashOverlay.setClipChildren(false);
