@@ -1,5 +1,7 @@
 package com.banimazar.projectf;
 
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
@@ -18,6 +20,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -41,17 +44,24 @@ public class MainActivity extends AppCompatActivity {
     private static final long MIN_SPLASH_DURATION_MS = 4000L;
     private static final long SAFETY_TIMEOUT_MS = 15000L;
 
+    private static final float LOGO_BASE_SCALE = 1.5f;
+    private static final float LOGO_PULSE_MIN = 1.46f;
+    private static final float LOGO_PULSE_MAX = 1.54f;
+
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
     private WebView webView;
     private FrameLayout splashOverlay;
+    private ImageView logoView;
     private ProgressBar progressBar;
     private LinearLayout errorBanner;
     private TextView errorMessageText;
     private Button reconnectButton;
 
     private ValueAnimator barPaceAnimator;
+    private ObjectAnimator logoPulseAnimator;
+
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
     private boolean minDurationElapsed = false;
@@ -66,13 +76,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         canStartBar = true;
-        if (progressBar != null) {
-            progressBar.animate()
-                    .alpha(1f)
-                    .setDuration(250)
-                    .start();
-            startSmoothBarPace();
-        }
+        startSmoothBarPace();
     };
 
     private final Runnable minSplashDurationRunnable = () -> {
@@ -88,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
             dismissOverlaySmoothly();
         } else if (hasLoadError || !isNetworkAvailable()) {
             stopBarPaceAnimator();
+            stopLogoPulse();
             showNetworkErrorBanner("تعذر الاتصال بالإنترنت. يرجى التحقق من الشبكة ثم الضغط على RECONNECT.");
         }
     };
@@ -143,7 +148,7 @@ public class MainActivity extends AppCompatActivity {
         bgImageView.setImageResource(R.drawable.splash_bg);
         bgImageView.setContentDescription("Splash Background");
 
-        ImageView logoView = new ImageView(this);
+        logoView = new ImageView(this);
         int logoSizePx = (int) (120 * density);
         FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
                 logoSizePx,
@@ -152,14 +157,14 @@ public class MainActivity extends AppCompatActivity {
         );
         logoView.setLayoutParams(logoParams);
         logoView.setImageResource(R.drawable.ic_dental_shield);
-        logoView.setScaleX(1.5f);
-        logoView.setScaleY(1.5f);
+        logoView.setScaleX(LOGO_BASE_SCALE);
+        logoView.setScaleY(LOGO_BASE_SCALE);
         logoView.setContentDescription("Logo");
 
         staticHeroLayer.addView(bgImageView);
         staticHeroLayer.addView(logoView);
 
-        // شريط التحميل البنفسجي الغامق أسفل الدائرة بارتفاع مضبوط بدقة
+        // شريط التحميل البنفسجي الغامق أسفل الدائرة بأبعاد ثابتة دون أي قفزة عند الظهور
         int barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
         int topOffsetFromCenterPx = (int) (132 * density);
@@ -172,9 +177,11 @@ public class MainActivity extends AppCompatActivity {
         );
         barParams.topMargin = topOffsetFromCenterPx;
         progressBar.setLayoutParams(barParams);
+        progressBar.setMinimumHeight(barHeightPx);
+        progressBar.setPadding(0, 0, 0, 0);
         progressBar.setMax(100);
         progressBar.setProgress(0);
-        progressBar.setAlpha(0f);
+        progressBar.setAlpha(1f);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             progressBar.setProgressTintList(ColorStateList.valueOf(PURPLE_PRIMARY));
@@ -282,6 +289,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(minSplashDurationRunnable);
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         stopBarPaceAnimator();
+        stopLogoPulse();
 
         if (!isNetworkAvailable()) {
             hasLoadError = true;
@@ -296,8 +304,10 @@ public class MainActivity extends AppCompatActivity {
         hideErrorBanner();
         if (progressBar != null) {
             progressBar.setProgress(0);
-            progressBar.setAlpha(0f);
+            progressBar.setAlpha(1f);
         }
+
+        startLogoPulse();
 
         uiHandler.postDelayed(enableBarRunnable, 150);
         uiHandler.postDelayed(minSplashDurationRunnable, MIN_SPLASH_DURATION_MS);
@@ -306,12 +316,46 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(APP_URL);
     }
 
+    private void startLogoPulse() {
+        stopLogoPulse();
+        if (logoView == null || isDismissing) {
+            return;
+        }
+        logoView.setScaleX(LOGO_PULSE_MIN);
+        logoView.setScaleY(LOGO_PULSE_MIN);
+
+        PropertyValuesHolder scaleXHolder = PropertyValuesHolder.ofFloat(
+                View.SCALE_X, LOGO_PULSE_MIN, LOGO_PULSE_MAX
+        );
+        PropertyValuesHolder scaleYHolder = PropertyValuesHolder.ofFloat(
+                View.SCALE_Y, LOGO_PULSE_MIN, LOGO_PULSE_MAX
+        );
+
+        logoPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(logoView, scaleXHolder, scaleYHolder);
+        logoPulseAnimator.setDuration(1000L);
+        logoPulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
+        logoPulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
+        logoPulseAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
+        logoPulseAnimator.start();
+    }
+
+    private void stopLogoPulse() {
+        if (logoPulseAnimator != null) {
+            logoPulseAnimator.cancel();
+            logoPulseAnimator = null;
+        }
+        if (logoView != null) {
+            logoView.setScaleX(LOGO_BASE_SCALE);
+            logoView.setScaleY(LOGO_BASE_SCALE);
+        }
+    }
+
     private void startSmoothBarPace() {
         stopBarPaceAnimator();
         if (progressBar == null || hasLoadError || isDismissing) {
             return;
         }
-        int startVal = Math.max(10, progressBar.getProgress());
+        int startVal = Math.max(8, progressBar.getProgress());
         barPaceAnimator = ValueAnimator.ofInt(startVal, 85);
         barPaceAnimator.setDuration(MIN_SPLASH_DURATION_MS - 150);
         barPaceAnimator.setInterpolator(new LinearInterpolator());
@@ -400,6 +444,7 @@ public class MainActivity extends AppCompatActivity {
         hasLoadError = true;
         isPageFinished = false;
         stopBarPaceAnimator();
+        stopLogoPulse();
         if (progressBar != null) {
             progressBar.setAlpha(0f);
             progressBar.setProgress(0);
@@ -419,6 +464,7 @@ public class MainActivity extends AppCompatActivity {
         if (!isNetworkAvailable()) {
             hasLoadError = true;
             stopBarPaceAnimator();
+            stopLogoPulse();
             if (progressBar != null) {
                 progressBar.setAlpha(0f);
             }
@@ -487,6 +533,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
         stopBarPaceAnimator();
+        stopLogoPulse();
 
         if (hasLoadError) {
             return;
@@ -520,6 +567,7 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(enableBarRunnable);
         uiHandler.removeCallbacks(minSplashDurationRunnable);
         stopBarPaceAnimator();
+        stopLogoPulse();
         super.onDestroy();
     }
 }
