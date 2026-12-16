@@ -17,7 +17,8 @@ public class SplashActivity extends AppCompatActivity {
         setContentView(R.layout.activity_splash);
 
         View splashRoot = findViewById(R.id.splashRoot);
-        greenBackground = new GreenGradientDrawable();
+        float density = getResources().getDisplayMetrics().density;
+        greenBackground = new GreenGradientDrawable(density);
         splashRoot.setBackground(greenBackground);
         greenBackground.startGlow();
 
