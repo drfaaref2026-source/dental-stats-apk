@@ -28,7 +28,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private FrameLayout splashOverlay;
-    private WaveGradientDrawable overlayWave;
+    private PurpleShimmerDrawable overlayBackground;
     private ProgressBar progressBar;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
@@ -70,9 +70,9 @@ public class MainActivity extends AppCompatActivity {
         ));
 
         splashOverlay = new FrameLayout(this);
-        overlayWave = new WaveGradientDrawable();
-        splashOverlay.setBackground(overlayWave);
-        overlayWave.startWave();
+        overlayBackground = new PurpleShimmerDrawable();
+        splashOverlay.setBackground(overlayBackground);
+        overlayBackground.startEffects();
         splashOverlay.setClipChildren(false);
         splashOverlay.setClipToPadding(false);
         splashOverlay.setLayoutParams(new FrameLayout.LayoutParams(
@@ -112,8 +112,8 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setAlpha(0f);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#0D47A1"));
-            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#D6EAF8"));
+            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#FFFFFF"));
+            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#55FFFFFF"));
             progressBar.setProgressTintList(activeTint);
             progressBar.setProgressBackgroundTintList(trackTint);
         }
@@ -196,15 +196,15 @@ public class MainActivity extends AppCompatActivity {
         isDismissing = true;
         setBarProgress(100);
 
+        // إيقاف البريق والتوهج فوراً عند بدء التلاشي التدريجي
+        if (overlayBackground != null) {
+            overlayBackground.stopEffects();
+        }
+
         splashOverlay.animate()
                 .alpha(0f)
                 .setDuration(550)
-                .withEndAction(() -> {
-                    if (overlayWave != null) {
-                        overlayWave.stopWave();
-                    }
-                    splashOverlay.setVisibility(View.GONE);
-                })
+                .withEndAction(() -> splashOverlay.setVisibility(View.GONE))
                 .start();
     }
 
@@ -221,8 +221,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
-        if (overlayWave != null) {
-            overlayWave.stopWave();
+        if (overlayBackground != null) {
+            overlayBackground.stopEffects();
         }
         super.onDestroy();
     }
