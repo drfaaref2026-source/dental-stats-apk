@@ -1,5 +1,6 @@
 package com.banimazar.projectf;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -17,6 +18,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.LinearInterpolator;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -36,6 +38,12 @@ public class MainActivity extends AppCompatActivity {
     private static final String APP_URL =
             "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
 
+    private static final long MIN_SPLASH_DURATION_MS = 4000L;
+    private static final long SAFETY_TIMEOUT_MS = 15000L;
+
+    private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
+    private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
+
     private WebView webView;
     private FrameLayout splashOverlay;
     private ProgressBar progressBar;
@@ -43,27 +51,44 @@ public class MainActivity extends AppCompatActivity {
     private TextView errorMessageText;
     private Button reconnectButton;
 
+    private ValueAnimator barPaceAnimator;
     private boolean isDismissing = false;
     private boolean isPageFinished = false;
+    private boolean minDurationElapsed = false;
     private boolean hasLoadError = false;
     private boolean canStartBar = false;
     private float density = 1f;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
     private final Runnable enableBarRunnable = () -> {
+        if (hasLoadError || isDismissing) {
+            return;
+        }
         canStartBar = true;
-        if (progressBar != null && !isDismissing && !hasLoadError) {
-            progressBar.setAlpha(1f);
-            if (progressBar.getProgress() < 15) {
-                setBarProgress(15);
-            }
+        if (progressBar != null) {
+            progressBar.animate()
+                    .alpha(1f)
+                    .setDuration(250)
+                    .start();
+            startSmoothBarPace();
         }
     };
+
+    private final Runnable minSplashDurationRunnable = () -> {
+        minDurationElapsed = true;
+        tryDismissIfReady();
+    };
+
     private final Runnable safetyTimeoutRunnable = () -> {
         if (!hasLoadError && isNetworkAvailable()) {
+            minDurationElapsed = true;
+            isPageFinished = true;
+            setBarProgress(100);
             dismissOverlaySmoothly();
         } else if (hasLoadError || !isNetworkAvailable()) {
-            showNetworkErrorBanner("تعذر الاتصال بالإنترنت. يرجى التحقق من الشبكة ثم الضغط على إعادة الاتصال.");
+            stopBarPaceAnimator();
+            showNetworkErrorBanner("تعذر الاتصال بالإنترنت. يرجى التحقق من الشبكة ثم الضغط على RECONNECT.");
         }
     };
 
@@ -100,7 +125,15 @@ public class MainActivity extends AppCompatActivity {
         splashOverlay.setAlpha(1f);
         splashOverlay.setVisibility(View.VISIBLE);
 
-        // خلفية الصورة الجديدة بملء الشاشة
+        // طبقة ثابتة تماماً للخلفية والشعار في المنتصف دون أي عنصر يغيّر موضعها
+        FrameLayout staticHeroLayer = new FrameLayout(this);
+        staticHeroLayer.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        staticHeroLayer.setClipChildren(false);
+        staticHeroLayer.setClipToPadding(false);
+
         ImageView bgImageView = new ImageView(this);
         bgImageView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -110,7 +143,6 @@ public class MainActivity extends AppCompatActivity {
         bgImageView.setImageResource(R.drawable.splash_bg);
         bgImageView.setContentDescription("Splash Background");
 
-        // الشعار بحجمه الكامل داخل الدائرة البيضاء في المنتصف
         ImageView logoView = new ImageView(this);
         int logoSizePx = (int) (120 * density);
         FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(
@@ -124,7 +156,10 @@ public class MainActivity extends AppCompatActivity {
         logoView.setScaleY(1.5f);
         logoView.setContentDescription("Logo");
 
-        // شريط التحميل أسفل الدائرة
+        staticHeroLayer.addView(bgImageView);
+        staticHeroLayer.addView(logoView);
+
+        // شريط التحميل البنفسجي الغامق أسفل الدائرة بارتفاع مضبوط بدقة
         int barWidthPx = (int) (220 * density);
         int barHeightPx = (int) (6 * density);
         int topOffsetFromCenterPx = (int) (132 * density);
@@ -142,10 +177,8 @@ public class MainActivity extends AppCompatActivity {
         progressBar.setAlpha(0f);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            ColorStateList activeTint = ColorStateList.valueOf(Color.parseColor("#1B5E20"));
-            ColorStateList trackTint = ColorStateList.valueOf(Color.parseColor("#2E1B5E20"));
-            progressBar.setProgressTintList(activeTint);
-            progressBar.setProgressBackgroundTintList(trackTint);
+            progressBar.setProgressTintList(ColorStateList.valueOf(PURPLE_PRIMARY));
+            progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(PURPLE_TRACK));
         }
 
         // تنبيه بإطار أحمر + مفتاح RECONNECT عند غياب الإنترنت أو فشل التحميل
@@ -162,17 +195,13 @@ public class MainActivity extends AppCompatActivity {
         errorBanner.setLayoutParams(errorParams);
         errorBanner.setVisibility(View.GONE);
 
-        splashOverlay.addView(bgImageView);
-        splashOverlay.addView(logoView);
+        splashOverlay.addView(staticHeroLayer);
         splashOverlay.addView(progressBar);
         splashOverlay.addView(errorBanner);
 
         rootLayout.addView(webView);
         rootLayout.addView(splashOverlay);
         setContentView(rootLayout);
-
-        uiHandler.postDelayed(enableBarRunnable, 150);
-        uiHandler.postDelayed(safetyTimeoutRunnable, 12000);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -189,25 +218,19 @@ public class MainActivity extends AppCompatActivity {
                 isPageFinished = false;
                 hasLoadError = false;
                 hideErrorBanner();
-                if (canStartBar) {
-                    progressBar.setAlpha(1f);
+                if (canStartBar && progressBar != null && progressBar.getProgress() < 15) {
                     setBarProgress(15);
                 }
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if ("about:blank".equals(url)) {
-                    return;
-                }
-                if (hasLoadError) {
+                if ("about:blank".equals(url) || hasLoadError) {
                     return;
                 }
                 isPageFinished = true;
                 hideErrorBanner();
-                progressBar.setAlpha(1f);
-                setBarProgress(100);
-                uiHandler.postDelayed(MainActivity.this::dismissOverlaySmoothly, 250);
+                tryDismissIfReady();
             }
 
             @Override
@@ -236,18 +259,92 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
-                if (!canStartBar || hasLoadError) {
+                if (!canStartBar || hasLoadError || progressBar == null) {
                     return;
                 }
-                progressBar.setAlpha(1f);
-                setBarProgress(Math.max(newProgress, 15));
-                if (newProgress >= 100 && isPageFinished) {
-                    dismissOverlaySmoothly();
+                int current = progressBar.getProgress();
+                if (newProgress > current && newProgress < 90) {
+                    setBarProgress(newProgress);
                 }
             }
         });
 
-        startInitialLoad();
+        startLoadingSession();
+    }
+
+    private void startLoadingSession() {
+        isPageFinished = false;
+        minDurationElapsed = false;
+        hasLoadError = false;
+        canStartBar = false;
+
+        uiHandler.removeCallbacks(enableBarRunnable);
+        uiHandler.removeCallbacks(minSplashDurationRunnable);
+        uiHandler.removeCallbacks(safetyTimeoutRunnable);
+        stopBarPaceAnimator();
+
+        if (!isNetworkAvailable()) {
+            hasLoadError = true;
+            if (progressBar != null) {
+                progressBar.setAlpha(0f);
+                progressBar.setProgress(0);
+            }
+            showNetworkErrorBanner("لا يوجد اتصال بالإنترنت حالياً. اضغط RECONNECT للمحاولة.");
+            return;
+        }
+
+        hideErrorBanner();
+        if (progressBar != null) {
+            progressBar.setProgress(0);
+            progressBar.setAlpha(0f);
+        }
+
+        uiHandler.postDelayed(enableBarRunnable, 150);
+        uiHandler.postDelayed(minSplashDurationRunnable, MIN_SPLASH_DURATION_MS);
+        uiHandler.postDelayed(safetyTimeoutRunnable, SAFETY_TIMEOUT_MS);
+
+        webView.loadUrl(APP_URL);
+    }
+
+    private void startSmoothBarPace() {
+        stopBarPaceAnimator();
+        if (progressBar == null || hasLoadError || isDismissing) {
+            return;
+        }
+        int startVal = Math.max(10, progressBar.getProgress());
+        barPaceAnimator = ValueAnimator.ofInt(startVal, 85);
+        barPaceAnimator.setDuration(MIN_SPLASH_DURATION_MS - 150);
+        barPaceAnimator.setInterpolator(new LinearInterpolator());
+        barPaceAnimator.addUpdateListener(animator -> {
+            if (!hasLoadError && !isDismissing && progressBar != null) {
+                int animatedVal = (int) animator.getAnimatedValue();
+                if (animatedVal >= progressBar.getProgress()) {
+                    setBarProgress(animatedVal);
+                }
+            }
+        });
+        barPaceAnimator.start();
+    }
+
+    private void stopBarPaceAnimator() {
+        if (barPaceAnimator != null) {
+            barPaceAnimator.cancel();
+            barPaceAnimator = null;
+        }
+    }
+
+    private void tryDismissIfReady() {
+        if (hasLoadError || isDismissing) {
+            return;
+        }
+        if (isPageFinished && minDurationElapsed) {
+            stopBarPaceAnimator();
+            if (progressBar != null) {
+                progressBar.setAlpha(1f);
+            }
+            setBarProgress(100);
+            uiHandler.postDelayed(this::dismissOverlaySmoothly, 220);
+        }
     }
 
     private LinearLayout buildErrorBanner() {
@@ -299,24 +396,10 @@ public class MainActivity extends AppCompatActivity {
         return container;
     }
 
-    private void startInitialLoad() {
-        isPageFinished = false;
-        if (!isNetworkAvailable()) {
-            hasLoadError = true;
-            if (progressBar != null) {
-                progressBar.setAlpha(0f);
-            }
-            showNetworkErrorBanner("لا يوجد اتصال بالإنترنت حالياً. اضغط RECONNECT للمحاولة.");
-            return;
-        }
-        hasLoadError = false;
-        hideErrorBanner();
-        webView.loadUrl(APP_URL);
-    }
-
     private void handleMainFrameError(WebView view) {
         hasLoadError = true;
         isPageFinished = false;
+        stopBarPaceAnimator();
         if (progressBar != null) {
             progressBar.setAlpha(0f);
             progressBar.setProgress(0);
@@ -335,6 +418,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (!isNetworkAvailable()) {
             hasLoadError = true;
+            stopBarPaceAnimator();
             if (progressBar != null) {
                 progressBar.setAlpha(0f);
             }
@@ -342,19 +426,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        hasLoadError = false;
-        isPageFinished = false;
-        hideErrorBanner();
-        canStartBar = true;
-        if (progressBar != null) {
-            progressBar.setAlpha(1f);
-            setBarProgress(15);
-        }
-
-        uiHandler.removeCallbacks(safetyTimeoutRunnable);
-        uiHandler.postDelayed(safetyTimeoutRunnable, 12000);
-
-        webView.loadUrl(APP_URL);
+        startLoadingSession();
     }
 
     private void showNetworkErrorBanner(String message) {
@@ -413,6 +485,9 @@ public class MainActivity extends AppCompatActivity {
     private void dismissOverlaySmoothly() {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
+        uiHandler.removeCallbacks(minSplashDurationRunnable);
+        stopBarPaceAnimator();
+
         if (hasLoadError) {
             return;
         }
@@ -443,6 +518,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         uiHandler.removeCallbacks(safetyTimeoutRunnable);
         uiHandler.removeCallbacks(enableBarRunnable);
+        uiHandler.removeCallbacks(minSplashDurationRunnable);
+        stopBarPaceAnimator();
         super.onDestroy();
     }
 }
