@@ -4,6 +4,7 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
+import android.app.DownloadManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -11,16 +12,23 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Message;
+import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -32,7 +40,11 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -49,7 +61,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
-    // ارتفاع تجربة شريط التغطية العلوي بالـ dp (سنضبطه بدقة بعد رؤية النتيجة)
+    // ﾇﾑﾊﾝﾇﾚ ﾊﾌﾑﾈﾉ ﾔﾑ毖 ﾇ睫ﾛﾘ栁 ﾇ瞽礦� ﾈﾇ矇 dp (ﾓ葷ﾈﾘ� ﾈﾏﾞﾉ ﾈﾚﾏ ﾑﾄ栁 ﾇ砌ﾊ﨓ﾉ)
     private static final float TOP_MASK_HEIGHT_DP = 90f;
     private static final int TOP_MASK_COLOR = Color.parseColor("#4A148C");
 
@@ -101,7 +113,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (hasLoadError || !isNetworkAvailable()) {
             stopBarPaceAnimator();
             stopLogoPulse();
-            showNetworkErrorBanner("تعذر الاتصال بالإنترنت. يرجى التحقق من الشبكة ثم الضغط على RECONNECT.");
+            showNetworkErrorBanner("ﾊﾚﾐﾑ ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍. 樰ﾌ� ﾇ睫ﾍﾞﾞ 聿 ﾇ瞞ﾈﾟﾉ ﾋ� ﾇ瞶ﾛﾘ ﾚ碆 RECONNECT.");
         }
     };
 
@@ -143,7 +155,7 @@ public class MainActivity extends AppCompatActivity {
         ));
         webHostContainer.addView(webView);
 
-        // شريط تغطية علوي فوق الـ WebView يبتلع اللمسات ولا يمررها للرسالة أسفله
+        // ﾔﾑ毖 ﾊﾛﾘ栁 ﾚ礦� ﾝ赭 ﾇ矇 WebView 柀ﾊ瞽 ﾇ矣耨ﾇﾊ 趁ﾇ 淏ﾑﾑ衂 矣ﾑﾓﾇ睨 ﾃﾓﾝ砒
         int topMaskHeightPx = (int) (TOP_MASK_HEIGHT_DP * density);
         topMaskView = new View(this);
         topMaskView.setBackgroundColor(TOP_MASK_COLOR);
@@ -272,6 +284,14 @@ public class MainActivity extends AppCompatActivity {
         settings.setDomStorageEnabled(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        settings.setAllowFileAccess(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setSupportMultipleWindows(true);
+
+        webView.addJavascriptInterface(new ExportBridge(), "ExportBridge");
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                handleIncomingDownload(url, userAgent, contentDisposition, mimetype));
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -316,6 +336,13 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String targetUrl = request.getUrl().toString();
+                    if (isDownloadableUrl(targetUrl)) {
+                        handleIncomingDownload(targetUrl, settings.getUserAgentString(), null, null);
+                        return true;
+                    }
+                }
                 return false;
             }
         });
@@ -330,9 +357,192 @@ public class MainActivity extends AppCompatActivity {
                     setBarProgress(newProgress);
                 }
             }
+
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                WebView tempView = new WebView(MainActivity.this);
+                tempView.getSettings().setJavaScriptEnabled(true);
+                tempView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        if (req != null && req.getUrl() != null) {
+                            String url = req.getUrl().toString();
+                            if (isDownloadableUrl(url)) {
+                                handleIncomingDownload(url, tempView.getSettings().getUserAgentString(), null, null);
+                            } else {
+                                webView.loadUrl(url);
+                            }
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    @SuppressWarnings("deprecation")
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        if (url != null) {
+                            if (isDownloadableUrl(url)) {
+                                handleIncomingDownload(url, tempView.getSettings().getUserAgentString(), null, null);
+                            } else {
+                                webView.loadUrl(url);
+                            }
+                        }
+                        return true;
+                    }
+                });
+                tempView.setDownloadListener((url, userAgent, contentDisposition, mimetype, contentLength) ->
+                        handleIncomingDownload(url, userAgent, contentDisposition, mimetype));
+
+                if (resultMsg != null && resultMsg.obj instanceof WebView.WebViewTransport) {
+                    WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                    transport.setWebView(tempView);
+                    resultMsg.sendToTarget();
+                    return true;
+                }
+                return false;
+            }
         });
 
         startLoadingSession();
+    }
+
+    private boolean isDownloadableUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+        String lower = url.toLowerCase();
+        return lower.startsWith("blob:")
+                || lower.startsWith("data:")
+                || lower.contains("export=download")
+                || lower.contains("format=xlsx")
+                || lower.contains("format=csv")
+                || lower.contains("format=pdf")
+                || lower.endsWith(".xlsx")
+                || lower.endsWith(".xls")
+                || lower.endsWith(".csv")
+                || lower.endsWith(".pdf")
+                || lower.endsWith(".docx")
+                || lower.endsWith(".zip");
+    }
+
+    private void handleIncomingDownload(String url, String userAgent, String contentDisposition, String mimetype) {
+        if (url == null || url.trim().isEmpty()) {
+            return;
+        }
+        String fileName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+        if (url.startsWith("blob:")) {
+            downloadBlobUrl(url, fileName, mimetype);
+            return;
+        }
+        if (url.startsWith("data:")) {
+            saveDataUrlToDownloads(url, fileName);
+            return;
+        }
+        startStandardDownload(url, userAgent, mimetype, fileName);
+    }
+
+    private void startStandardDownload(String url, String userAgent, String mimetype, String fileName) {
+        try {
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            if (mimetype != null && !mimetype.trim().isEmpty()) {
+                request.setMimeType(mimetype);
+            }
+            String cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null && !cookies.isEmpty()) {
+                request.addRequestHeader("Cookie", cookies);
+            }
+            if (userAgent != null && !userAgent.isEmpty()) {
+                request.addRequestHeader("User-Agent", userAgent);
+            }
+            request.setDescription("ﾌﾇﾑ� ﾊﾍ肬� ﾇ矼矍...");
+            request.setTitle(fileName);
+            request.allowScanningByMediaScanner();
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+            );
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            if (dm != null) {
+                dm.enqueue(request);
+                Toast.makeText(this, "ﾈﾏﾃ ﾊﾍ肬�: " + fileName, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "ﾊﾚﾐﾑ ﾇ礦ﾕ趁 矼ﾏ樰 ﾇ睫ﾍ肬�", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "ﾊﾚﾐﾑ ﾈﾏﾁ ﾇ睫ﾍ肬�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void downloadBlobUrl(String blobUrl, String fileName, String mimetype) {
+        if (webView == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
+            Toast.makeText(this, "衵ﾇ ﾇ砌賍 聿 ﾇ睫ﾍ肬� ﾛ樰 耘ﾚ跂 ﾚ碆 衵ﾇ ﾇ睥衂ﾒ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String safeFileName = (fileName == null || fileName.trim().isEmpty())
+                ? "exported_file"
+                : fileName.replace("'", "_");
+        String safeMime = (mimetype == null || mimetype.trim().isEmpty())
+                ? "application/octet-stream"
+                : mimetype.replace("'", "");
+
+        String js = "(function() {"
+                + "fetch('" + blobUrl + "')"
+                + ".then(function(res) { return res.blob(); })"
+                + ".then(function(blob) {"
+                + "  var reader = new FileReader();"
+                + "  reader.onloadend = function() {"
+                + "    ExportBridge.receiveFileData('" + safeFileName + "', '" + safeMime + "', reader.result);"
+                + "  };"
+                + "  reader.readAsDataURL(blob);"
+                + "})"
+                + ".catch(function(err) {"
+                + "  ExportBridge.onExportError(String(err));"
+                + "});"
+                + "})();";
+        webView.evaluateJavascript(js, null);
+    }
+
+    private void saveDataUrlToDownloads(String dataUrl, String fileName) {
+        try {
+            int commaIndex = dataUrl.indexOf(',');
+            if (commaIndex == -1) {
+                Toast.makeText(this, "ﾈ桒萇ﾊ ﾇ矼矍 ﾛ樰 ﾕﾇ睿ﾉ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String base64Part = dataUrl.substring(commaIndex + 1);
+            byte[] fileBytes = Base64.decode(base64Part, Base64.DEFAULT);
+
+            File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (!downloadsDir.exists() && !downloadsDir.mkdirs()) {
+                Toast.makeText(this, "ﾊﾚﾐﾑ ﾇ礦ﾕ趁 矼ﾌ睹 ﾇ睫萪涖ﾇﾊ", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String targetName = (fileName == null || fileName.trim().isEmpty())
+                    ? "exported_file_" + System.currentTimeMillis()
+                    : fileName;
+            File outFile = new File(downloadsDir, targetName);
+            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                fos.write(fileBytes);
+                fos.flush();
+            }
+            Toast.makeText(this, "ﾊ� ﾍﾝﾙ ﾇ矼矍 ﾝ� ﾇ睫萪涖ﾇﾊ: " + targetName, Toast.LENGTH_LONG).show();
+        } catch (IOException | IllegalArgumentException e) {
+            Toast.makeText(this, "ﾝﾔ� ﾍﾝﾙ ﾇ矼矍: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private class ExportBridge {
+        @JavascriptInterface
+        public void receiveFileData(String fileName, String mimetype, String dataUrl) {
+            runOnUiThread(() -> saveDataUrlToDownloads(dataUrl, fileName));
+        }
+
+        @JavascriptInterface
+        public void onExportError(String error) {
+            runOnUiThread(() ->
+                    Toast.makeText(MainActivity.this, "ﾊﾚﾐﾑ ﾊﾕﾏ樰 ﾇ矼矍: " + error, Toast.LENGTH_SHORT).show()
+            );
+        }
     }
 
     private void updateBarFillWidth(int progress) {
@@ -367,7 +577,7 @@ public class MainActivity extends AppCompatActivity {
                 barContainer.setAlpha(0f);
             }
             updateBarFillWidth(0);
-            showNetworkErrorBanner("لا يوجد اتصال بالإنترنت حالياً. اضغط RECONNECT للمحاولة.");
+            showNetworkErrorBanner("睇 淼ﾌﾏ ﾇﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾍﾇ硼ﾇ�. ﾇﾖﾛﾘ RECONNECT 矣耋ﾇ趁ﾉ.");
             return;
         }
 
@@ -476,7 +686,7 @@ public class MainActivity extends AppCompatActivity {
         container.setBackground(cardBg);
 
         errorMessageText = new TextView(this);
-        errorMessageText.setText("لا يوجد اتصال بالإنترنت حالياً");
+        errorMessageText.setText("睇 淼ﾌﾏ ﾇﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾍﾇ硼ﾇ�");
         errorMessageText.setTextColor(Color.parseColor("#B71C1C"));
         errorMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         errorMessageText.setGravity(Gravity.CENTER);
@@ -524,7 +734,7 @@ public class MainActivity extends AppCompatActivity {
             view.stopLoading();
             view.loadUrl("about:blank");
         }
-        showNetworkErrorBanner("تعذر تحميل الصفحة. تأكد من الاتصال بالإنترنت واضغط RECONNECT.");
+        showNetworkErrorBanner("ﾊﾚﾐﾑ ﾊﾍ肬� ﾇ瞰ﾝﾍﾉ. ﾊﾃﾟﾏ 聿 ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 貮ﾖﾛﾘ RECONNECT.");
     }
 
     private void retryConnection() {
@@ -538,7 +748,7 @@ public class MainActivity extends AppCompatActivity {
             if (barContainer != null) {
                 barContainer.setAlpha(0f);
             }
-            showNetworkErrorBanner("ما زال الاتصال بالإنترنت غير متاح. حاول مرة أخرى.");
+            showNetworkErrorBanner("翩 ﾒﾇ� ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾛ樰 飜ﾇﾍ. ﾍﾇ趁 耜ﾉ ﾃﾎﾑ�.");
             return;
         }
 
