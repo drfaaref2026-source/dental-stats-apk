@@ -253,7 +253,7 @@ public class MainActivity extends AppCompatActivity {
             if (parentH <= 0) {
                 return;
             }
-            int barTopMargin = (int) ((parentH / 2f) + (132f * density));
+            int barTopMargin = (int) ((parentH / 2f) + (160f * density));
             FrameLayout.LayoutParams updatedBarParams =
                     (FrameLayout.LayoutParams) barContainer.getLayoutParams();
             updatedBarParams.topMargin = barTopMargin;
