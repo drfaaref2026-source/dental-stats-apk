@@ -61,7 +61,6 @@ public class MainActivity extends AppCompatActivity {
     private static final int PURPLE_PRIMARY = Color.parseColor("#4A148C");
     private static final int PURPLE_TRACK = Color.parseColor("#334A148C");
 
-    // ﾇﾑﾊﾝﾇﾚ ﾊﾌﾑﾈﾉ ﾔﾑ毖 ﾇ睫ﾛﾘ栁 ﾇ瞽礦� ﾈﾇ矇 dp (ﾓ葷ﾈﾘ� ﾈﾏﾞﾉ ﾈﾚﾏ ﾑﾄ栁 ﾇ砌ﾊ﨓ﾉ)
     private static final float TOP_MASK_HEIGHT_DP = 90f;
     private static final int TOP_MASK_COLOR = Color.parseColor("#4A148C");
 
@@ -113,7 +112,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (hasLoadError || !isNetworkAvailable()) {
             stopBarPaceAnimator();
             stopLogoPulse();
-            showNetworkErrorBanner("ﾊﾚﾐﾑ ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍. 樰ﾌ� ﾇ睫ﾍﾞﾞ 聿 ﾇ瞞ﾈﾟﾉ ﾋ� ﾇ瞶ﾛﾘ ﾚ碆 RECONNECT.");
+            showNetworkErrorBanner("授醒 轻鞘涨� 惹崤涫唁�. 硌天 轻释揶 沅 轻匀呱 算 轻舟� 卺� RECONNECT.");
         }
     };
 
@@ -155,7 +154,6 @@ public class MainActivity extends AppCompatActivity {
         ));
         webHostContainer.addView(webView);
 
-        // ﾔﾑ毖 ﾊﾛﾘ栁 ﾚ礦� ﾝ赭 ﾇ矇 WebView 柀ﾊ瞽 ﾇ矣耨ﾇﾊ 趁ﾇ 淏ﾑﾑ衂 矣ﾑﾓﾇ睨 ﾃﾓﾝ砒
         int topMaskHeightPx = (int) (TOP_MASK_HEIGHT_DP * density);
         topMaskView = new View(this);
         topMaskView.setBackgroundColor(TOP_MASK_COLOR);
@@ -453,7 +451,7 @@ public class MainActivity extends AppCompatActivity {
             if (userAgent != null && !userAgent.isEmpty()) {
                 request.addRequestHeader("User-Agent", userAgent);
             }
-            request.setDescription("ﾌﾇﾑ� ﾊﾍ肬� ﾇ矼矍...");
+            request.setDescription("糖秧 释沩� 轻汜�...");
             request.setTitle(fileName);
             request.allowScanningByMediaScanner();
             request.setNotificationVisibility(
@@ -464,18 +462,18 @@ public class MainActivity extends AppCompatActivity {
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm != null) {
                 dm.enqueue(request);
-                Toast.makeText(this, "ﾈﾏﾃ ﾊﾍ肬�: " + fileName, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "认� 释沩�: " + fileName, Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "ﾊﾚﾐﾑ ﾇ礦ﾕ趁 矼ﾏ樰 ﾇ睫ﾍ肬�", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "授醒 轻嬲驷 徙享� 轻释沩�", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
-            Toast.makeText(this, "ﾊﾚﾐﾑ ﾈﾏﾁ ﾇ睫ﾍ肬�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "授醒 认� 轻释沩�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
     private void downloadBlobUrl(String blobUrl, String fileName, String mimetype) {
         if (webView == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-            Toast.makeText(this, "衵ﾇ ﾇ砌賍 聿 ﾇ睫ﾍ肬� ﾛ樰 耘ﾚ跂 ﾚ碆 衵ﾇ ﾇ睥衂ﾒ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "逍� 轻滏� 沅 轻释沩� 垌� 阆阪� 卺� 逍� 轻体且", Toast.LENGTH_SHORT).show();
             return;
         }
         String safeFileName = (fileName == null || fileName.trim().isEmpty())
@@ -506,7 +504,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             int commaIndex = dataUrl.indexOf(',');
             if (commaIndex == -1) {
-                Toast.makeText(this, "ﾈ桒萇ﾊ ﾇ矼矍 ﾛ樰 ﾕﾇ睿ﾉ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "软卿鞘 轻汜� 垌� 涨嵬�", Toast.LENGTH_SHORT).show();
                 return;
             }
             String base64Part = dataUrl.substring(commaIndex + 1);
@@ -514,20 +512,21 @@ public class MainActivity extends AppCompatActivity {
 
             File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!downloadsDir.exists() && !downloadsDir.mkdirs()) {
-                Toast.makeText(this, "ﾊﾚﾐﾑ ﾇ礦ﾕ趁 矼ﾌ睹 ﾇ睫萪涖ﾇﾊ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "授醒 轻嬲驷 徙提� 轻输翼崆�", Toast.LENGTH_SHORT).show();
                 return;
             }
-            String targetName = (fileName == null || fileName.trim().isEmpty())
+            String cleanName = (fileName == null) ? "" : fileName.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+            String targetName = cleanName.isEmpty()
                     ? "exported_file_" + System.currentTimeMillis()
-                    : fileName;
+                    : cleanName;
             File outFile = new File(downloadsDir, targetName);
             try (FileOutputStream fos = new FileOutputStream(outFile)) {
                 fos.write(fileBytes);
                 fos.flush();
             }
-            Toast.makeText(this, "ﾊ� ﾍﾝﾙ ﾇ矼矍 ﾝ� ﾇ睫萪涖ﾇﾊ: " + targetName, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "抒 洼� 轻汜� 蓓 轻输翼崆�: " + targetName, Toast.LENGTH_LONG).show();
         } catch (IOException | IllegalArgumentException e) {
-            Toast.makeText(this, "ﾝﾔ� ﾍﾝﾙ ﾇ矼矍: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "菰� 洼� 轻汜�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -540,7 +539,7 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void onExportError(String error) {
             runOnUiThread(() ->
-                    Toast.makeText(MainActivity.this, "ﾊﾚﾐﾑ ﾊﾕﾏ樰 ﾇ矼矍: " + error, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(MainActivity.this, "授醒 收享� 轻汜�: " + error, Toast.LENGTH_SHORT).show()
             );
         }
     }
@@ -577,7 +576,7 @@ public class MainActivity extends AppCompatActivity {
                 barContainer.setAlpha(0f);
             }
             updateBarFillWidth(0);
-            showNetworkErrorBanner("睇 淼ﾌﾏ ﾇﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾍﾇ硼ﾇ�. ﾇﾖﾛﾘ RECONNECT 矣耋ﾇ趁ﾉ.");
+            showNetworkErrorBanner("崆 礞滔 鞘涨� 惹崤涫唁� 颓犴丘. 侵圬 RECONNECT 後阃擎嵘.");
             return;
         }
 
@@ -686,7 +685,7 @@ public class MainActivity extends AppCompatActivity {
         container.setBackground(cardBg);
 
         errorMessageText = new TextView(this);
-        errorMessageText.setText("睇 淼ﾌﾏ ﾇﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾍﾇ硼ﾇ�");
+        errorMessageText.setText("崆 礞滔 鞘涨� 惹崤涫唁� 颓犴丘");
         errorMessageText.setTextColor(Color.parseColor("#B71C1C"));
         errorMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         errorMessageText.setGravity(Gravity.CENTER);
@@ -734,7 +733,7 @@ public class MainActivity extends AppCompatActivity {
             view.stopLoading();
             view.loadUrl("about:blank");
         }
-        showNetworkErrorBanner("ﾊﾚﾐﾑ ﾊﾍ肬� ﾇ瞰ﾝﾍﾉ. ﾊﾃﾟﾏ 聿 ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 貮ﾖﾛﾘ RECONNECT.");
+        showNetworkErrorBanner("授醒 释沩� 轻蛰蜕. 拭呦 沅 轻鞘涨� 惹崤涫唁� 媲舟� RECONNECT.");
     }
 
     private void retryConnection() {
@@ -748,7 +747,7 @@ public class MainActivity extends AppCompatActivity {
             if (barContainer != null) {
                 barContainer.setAlpha(0f);
             }
-            showNetworkErrorBanner("翩 ﾒﾇ� ﾇ睇ﾊﾕﾇ� ﾈﾇ眷萍ﾑ萍 ﾛ樰 飜ﾇﾍ. ﾍﾇ趁 耜ﾉ ﾃﾎﾑ�.");
+            showNetworkErrorBanner("闱 仪� 轻鞘涨� 惹崤涫唁� 垌� 闶峭. 颓驷 阊� 梦鸯.");
             return;
         }
 
