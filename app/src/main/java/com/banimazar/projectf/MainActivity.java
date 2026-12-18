@@ -42,6 +42,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import android.content.Intent;
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -525,6 +528,7 @@ public class MainActivity extends AppCompatActivity {
                 fos.flush();
             }
             Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + targetName, Toast.LENGTH_LONG).show();
+            promptOpenDownloadedFile(outFile);
         } catch (IOException | IllegalArgumentException e) {
             Toast.makeText(this, "فشل حفظ الملف: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
@@ -835,6 +839,45 @@ public class MainActivity extends AppCompatActivity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    private void promptOpenDownloadedFile(File file) {
+        if (file == null || !file.exists() || isFinishing() || isDestroyed()) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("تم حفظ الملف")
+                .setMessage("هل تريد فتح الملف؟")
+                .setPositiveButton("نعم", (dialog, which) -> openDownloadedFile(file))
+                .setNegativeButton("لا", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
+    private void openDownloadedFile(File file) {
+        try {
+            Uri uri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    file
+            );
+            String mime = getMimeTypeFromName(file.getName());
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, mime);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "لا يوجد تطبيق مناسب لفتح هذا الملف", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String getMimeTypeFromName(String name) {
+        String lower = name.toLowerCase();
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".csv")) return "text/csv";
+        if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        if (lower.endsWith(".xls")) return "application/vnd.ms-excel";
+        if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        return "*/*";
     }
 
     @Override
