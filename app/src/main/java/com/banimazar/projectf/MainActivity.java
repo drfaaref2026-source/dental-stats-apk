@@ -845,12 +845,108 @@ public class MainActivity extends AppCompatActivity {
         if (file == null || !file.exists() || isFinishing() || isDestroyed()) {
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("تم حفظ الملف")
-                .setMessage("هل تريد فتح الملف؟")
-                .setPositiveButton("نعم", (dialog, which) -> openDownloadedFile(file))
-                .setNegativeButton("لا", (dialog, which) -> dialog.dismiss())
-                .show();
+
+        int greenStroke = Color.parseColor("#2E7D32");
+        int greenFill = Color.parseColor("#2E7D32");
+        int cardBgColor = Color.parseColor("#F6FBF7");
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int padH = (int) (20 * density);
+        int padV = (int) (18 * density);
+        container.setPadding(padH, padV, padH, padV);
+
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(cardBgColor);
+        cardBg.setCornerRadius(16f * density);
+        cardBg.setStroke((int) (2.5f * density), greenStroke);
+        container.setBackground(cardBg);
+
+        TextView titleView = new TextView(this);
+        titleView.setText("تم حفظ الملف بنجاح");
+        titleView.setTextColor(Color.parseColor("#1B5E20"));
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        titleView.setTypeface(titleView.getTypeface(), android.graphics.Typeface.BOLD);
+        titleView.setGravity(Gravity.START);
+        container.addView(titleView);
+
+        TextView msgView = new TextView(this);
+        msgView.setText("هل تريد فتح الملف الآن؟\n" + file.getName());
+        msgView.setTextColor(Color.parseColor("#263238"));
+        msgView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        msgView.setGravity(Gravity.START);
+        LinearLayout.LayoutParams msgParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        msgParams.topMargin = (int) (10 * density);
+        container.addView(msgView, msgParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(container)
+                .setCancelable(true)
+                .create();
+
+        LinearLayout buttonsRow = new LinearLayout(this);
+        buttonsRow.setOrientation(LinearLayout.HORIZONTAL);
+        buttonsRow.setGravity(Gravity.END);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        rowParams.topMargin = (int) (18 * density);
+        buttonsRow.setLayoutParams(rowParams);
+
+        Button noBtn = new Button(this);
+        noBtn.setText("لا");
+        noBtn.setTextColor(greenStroke);
+        noBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        noBtn.setAllCaps(false);
+        int btnPadH = (int) (22 * density);
+        int btnPadV = (int) (9 * density);
+        noBtn.setPadding(btnPadH, btnPadV, btnPadH, btnPadV);
+
+        GradientDrawable noBg = new GradientDrawable();
+        noBg.setColor(Color.WHITE);
+        noBg.setCornerRadius(10f * density);
+        noBg.setStroke((int) (1.5f * density), greenStroke);
+        noBtn.setBackground(noBg);
+
+        LinearLayout.LayoutParams noParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        noParams.setMarginEnd((int) (10 * density));
+        noBtn.setLayoutParams(noParams);
+
+        Button yesBtn = new Button(this);
+        yesBtn.setText("نعم");
+        yesBtn.setTextColor(Color.WHITE);
+        yesBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        yesBtn.setAllCaps(false);
+        yesBtn.setPadding(btnPadH, btnPadV, btnPadH, btnPadV);
+
+        GradientDrawable yesBg = new GradientDrawable();
+        yesBg.setColor(greenFill);
+        yesBg.setCornerRadius(10f * density);
+        yesBtn.setBackground(yesBg);
+
+        yesBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            openDownloadedFile(file);
+        });
+        noBtn.setOnClickListener(v -> dialog.dismiss());
+
+        buttonsRow.addView(noBtn);
+        buttonsRow.addView(yesBtn);
+        container.addView(buttonsRow);
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        }
+
+        dialog.show();
     }
 
     private void openDownloadedFile(File file) {
