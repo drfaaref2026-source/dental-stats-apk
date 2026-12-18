@@ -112,7 +112,7 @@ public class MainActivity extends AppCompatActivity {
         } else if (hasLoadError || !isNetworkAvailable()) {
             stopBarPaceAnimator();
             stopLogoPulse();
-            showNetworkErrorBanner("授醒 轻鞘涨� 惹崤涫唁�. 硌天 轻释揶 沅 轻匀呱 算 轻舟� 卺� RECONNECT.");
+            showNetworkErrorBanner("تعذر الاتصال بالإنترنت. يرجى التحقق من الشبكة ثم الضغط على RECONNECT.");
         }
     };
 
@@ -451,7 +451,7 @@ public class MainActivity extends AppCompatActivity {
             if (userAgent != null && !userAgent.isEmpty()) {
                 request.addRequestHeader("User-Agent", userAgent);
             }
-            request.setDescription("糖秧 释沩� 轻汜�...");
+            request.setDescription("جاري تحميل الملف...");
             request.setTitle(fileName);
             request.allowScanningByMediaScanner();
             request.setNotificationVisibility(
@@ -462,18 +462,18 @@ public class MainActivity extends AppCompatActivity {
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm != null) {
                 dm.enqueue(request);
-                Toast.makeText(this, "认� 释沩�: " + fileName, Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "بدأ تحميل: " + fileName, Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "授醒 轻嬲驷 徙享� 轻释沩�", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "تعذر الوصول لمدير التحميل", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
-            Toast.makeText(this, "授醒 认� 轻释沩�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تعذر بدء التحميل: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
     private void downloadBlobUrl(String blobUrl, String fileName, String mimetype) {
         if (webView == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-            Toast.makeText(this, "逍� 轻滏� 沅 轻释沩� 垌� 阆阪� 卺� 逍� 轻体且", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "هذا النوع من التحميل غير مدعوم على هذا الجهاز", Toast.LENGTH_SHORT).show();
             return;
         }
         String safeFileName = (fileName == null || fileName.trim().isEmpty())
@@ -504,7 +504,7 @@ public class MainActivity extends AppCompatActivity {
         try {
             int commaIndex = dataUrl.indexOf(',');
             if (commaIndex == -1) {
-                Toast.makeText(this, "软卿鞘 轻汜� 垌� 涨嵬�", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "بيانات الملف غير صالحة", Toast.LENGTH_SHORT).show();
                 return;
             }
             String base64Part = dataUrl.substring(commaIndex + 1);
@@ -512,7 +512,7 @@ public class MainActivity extends AppCompatActivity {
 
             File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!downloadsDir.exists() && !downloadsDir.mkdirs()) {
-                Toast.makeText(this, "授醒 轻嬲驷 徙提� 轻输翼崆�", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "تعذر الوصول لمجلد التنزيلات", Toast.LENGTH_SHORT).show();
                 return;
             }
             String cleanName = (fileName == null) ? "" : fileName.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
@@ -524,9 +524,9 @@ public class MainActivity extends AppCompatActivity {
                 fos.write(fileBytes);
                 fos.flush();
             }
-            Toast.makeText(this, "抒 洼� 轻汜� 蓓 轻输翼崆�: " + targetName, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "تم حفظ الملف في التنزيلات: " + targetName, Toast.LENGTH_LONG).show();
         } catch (IOException | IllegalArgumentException e) {
-            Toast.makeText(this, "菰� 洼� 轻汜�: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "فشل حفظ الملف: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -539,7 +539,7 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void onExportError(String error) {
             runOnUiThread(() ->
-                    Toast.makeText(MainActivity.this, "授醒 收享� 轻汜�: " + error, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(MainActivity.this, "تعذر تصدير الملف: " + error, Toast.LENGTH_SHORT).show()
             );
         }
     }
@@ -576,7 +576,7 @@ public class MainActivity extends AppCompatActivity {
                 barContainer.setAlpha(0f);
             }
             updateBarFillWidth(0);
-            showNetworkErrorBanner("崆 礞滔 鞘涨� 惹崤涫唁� 颓犴丘. 侵圬 RECONNECT 後阃擎嵘.");
+            showNetworkErrorBanner("لا يوجد اتصال بالإنترنت حالياً. اضغط RECONNECT للمحاولة.");
             return;
         }
 
@@ -685,7 +685,7 @@ public class MainActivity extends AppCompatActivity {
         container.setBackground(cardBg);
 
         errorMessageText = new TextView(this);
-        errorMessageText.setText("崆 礞滔 鞘涨� 惹崤涫唁� 颓犴丘");
+        errorMessageText.setText("لا يوجد اتصال بالإنترنت حالياً");
         errorMessageText.setTextColor(Color.parseColor("#B71C1C"));
         errorMessageText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         errorMessageText.setGravity(Gravity.CENTER);
@@ -733,7 +733,7 @@ public class MainActivity extends AppCompatActivity {
             view.stopLoading();
             view.loadUrl("about:blank");
         }
-        showNetworkErrorBanner("授醒 释沩� 轻蛰蜕. 拭呦 沅 轻鞘涨� 惹崤涫唁� 媲舟� RECONNECT.");
+        showNetworkErrorBanner("تعذر تحميل الصفحة. تأكد من الاتصال بالإنترنت واضغط RECONNECT.");
     }
 
     private void retryConnection() {
@@ -747,7 +747,7 @@ public class MainActivity extends AppCompatActivity {
             if (barContainer != null) {
                 barContainer.setAlpha(0f);
             }
-            showNetworkErrorBanner("闱 仪� 轻鞘涨� 惹崤涫唁� 垌� 闶峭. 颓驷 阊� 梦鸯.");
+            showNetworkErrorBanner("ما زال الاتصال بالإنترنت غير متاح. حاول مرة أخرى.");
             return;
         }
 
