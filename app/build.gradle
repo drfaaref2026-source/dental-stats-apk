@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.banimazar.projectf'
+    namespace 'com.projecta'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.banimazar.projectf"
+        applicationId "com.projecta"
         minSdk 23
         targetSdk 34
         versionCode 1
