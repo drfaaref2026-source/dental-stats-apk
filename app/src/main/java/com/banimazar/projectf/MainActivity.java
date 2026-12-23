@@ -1,4 +1,4 @@
-package com.banimazar.projectf;
+package com.projecta;
 
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
@@ -52,7 +52,7 @@ import java.io.IOException;
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL =
-            "https://script.google.com/macros/s/AKfycbxTieARl5hoqKOqg2-50q5gSiYUTlBXFZSgUV84MTA7_4PVA68kZjMuxsnoxj02nUCVhA/exec";
+        "https://script.google.com/macros/s/AKfycbyQeZGkC6PoFhhEqXnIRAZ7OHDBx3vWWX_P3th_pFdux5axFUG3BdyRuPcDlWWPGQ0U/exec";
 
     private static final long MIN_SPLASH_DURATION_MS = 7000L;
     private static final long SAFETY_TIMEOUT_MS = 18000L;
